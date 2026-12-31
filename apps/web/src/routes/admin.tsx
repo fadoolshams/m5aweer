@@ -1071,6 +1071,7 @@ export default function AdminPage() {
 				ok?: boolean;
 				id?: string;
 				error?: string;
+				summary?: string;
 				items?: Record<string, unknown>[];
 			};
 			if (!result.ok) {
@@ -1078,6 +1079,7 @@ export default function AdminPage() {
 				if (reason.includes('429')) return 'خدمة المتجر مشغولة مؤقتاً (تم تجاوز حد الطلبات). انتظر دقيقة وجرّب مرة ثانية.';
 				return `تعذّر التنفيذ: ${reason || 'خطأ'}`;
 			}
+			if (typeof result.summary === 'string' && result.summary.trim()) return result.summary;
 			if (action.action === 'low-stock') {
 				const low = (result.items ?? []) as { title?: string; stock?: number }[];
 				const total = Number((result as { total?: number }).total ?? 0);
@@ -1510,36 +1512,46 @@ export default function AdminPage() {
 		});
 	};
 
-	/** Reads picked files, downsizes them on a canvas, and returns data URLs (max 8 images). */
+	/** Reads picked files, downsizes them on a canvas, uploads them to /uploads and appends their public URLs (max 8). */
 	const readImages = async (files: FileList | null) => {
 		if (!files || files.length === 0) return;
+		setBusy(true);
 		const picked: string[] = [];
 		for (const file of Array.from(files).slice(0, 8)) {
-			const dataUrl = await new Promise<string>(resolve => {
-				const reader = new FileReader();
-				reader.onload = () => resolve(String(reader.result));
-				reader.readAsDataURL(file);
-			});
-			const resized = await new Promise<string>(resolve => {
-				const image = new Image();
-				image.onload = () => {
-					const max = 900;
-					const scale = Math.min(1, max / Math.max(image.width, image.height));
-					const canvas = document.createElement('canvas');
-					canvas.width = Math.round(image.width * scale);
-					canvas.height = Math.round(image.height * scale);
-					const context = canvas.getContext('2d');
-					if (!context) return resolve(dataUrl);
-					context.drawImage(image, 0, 0, canvas.width, canvas.height);
-					resolve(canvas.toDataURL('image/jpeg', 0.82));
-				};
-				image.onerror = () => resolve(dataUrl);
-				image.src = dataUrl;
-			});
-			picked.push(resized);
 			if (metaDraft.images.length + picked.length >= 8) break;
+			try {
+				const blob = await new Promise<Blob | null>(resolve => {
+					const reader = new FileReader();
+					reader.onload = () => {
+						const image = new Image();
+						image.onload = () => {
+							const max = 1200;
+							const scale = Math.min(1, max / Math.max(image.width, image.height));
+							const canvas = document.createElement('canvas');
+							canvas.width = Math.round(image.width * scale);
+							canvas.height = Math.round(image.height * scale);
+							const context = canvas.getContext('2d');
+							if (!context) return resolve(file);
+							context.drawImage(image, 0, 0, canvas.width, canvas.height);
+							canvas.toBlob(result => resolve(result ?? file), 'image/jpeg', 0.86);
+						};
+						image.onerror = () => resolve(file);
+						image.src = String(reader.result);
+					};
+					reader.onerror = () => resolve(file);
+					reader.readAsDataURL(file);
+				});
+				const form = new FormData();
+				form.append('file', blob ?? file, 'product.jpg');
+				const response = await fetch('/api/upload', { method: 'POST', body: form });
+				const result = (await response.json()) as { ok?: boolean; url?: string };
+				if (result.ok && result.url) picked.push(result.url);
+			} catch {
+				/* skip failed file */
+			}
 		}
 		setMetaDraft(current => ({ ...current, images: [...current.images, ...picked].slice(0, 8) }));
+		setBusy(false);
 	};
 
 	const saveMeta = async (productId: string) => {
@@ -1555,6 +1567,7 @@ export default function AdminPage() {
 			flash(`فشل تعديل المتجر: ${(storeResult.error ?? '').slice(0, 60)}`);
 			return;
 		}
+		await post({ action: 'store-update', productId, images: metaDraft.images });
 		await post({
 			action: 'product-meta',
 			productId,

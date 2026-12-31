@@ -162,7 +162,7 @@ export default function ProductWizard({
 							status: form.status,
 						},
 						variant: { priceInCents: Math.round(price * 1000), stock, sku: form.sku || undefined, manageInventory: form.manageStock },
-						images: form.images.filter(url => !initial?.images?.includes(url)),
+						images: form.images,
 					}),
 				});
 				await fetch('/api/admin', {

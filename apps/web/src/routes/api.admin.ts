@@ -1,6 +1,6 @@
 import { createOrder, findOrdersByNamePrefix, listOrders, removeOrders, updateOrder, type Order, type OrderStatus } from '@/lib/orders.server';
 import { addCategory, addCoupon, addExpense, assignProductToCategory, deleteCategory, deleteCoupon, deletePage, readAdminData, savePage, removeCartSnapshot, removeExpense, renameCategory, reorderCategories, saveSettings, seedCategories, setProductCost, setProductMeta, updateCategory, updateCoupon, type AdminData, type CouponEntry, type ProductMeta } from '@/lib/admin-data.server';
-import { addStoreImage, createStoreProduct, deleteStoreProduct, listStoreProducts, setStoreVariant, updateStoreProduct } from '@/lib/store.server';
+import { addStoreImage, createStoreProduct, deleteStoreProduct, listStoreProducts, setStoreVariant, syncStoreImages, updateStoreProduct } from '@/lib/store.server';
 import { CATEGORY_NAMES, productInCategory } from '@/lib/catalog';
 import { getProducts } from '@/api/ecommerce-api';
 import { markStockAlertsNotified, pendingStockAlerts, removeStockAlert } from '@/lib/admin-data.server';
@@ -582,8 +582,8 @@ export async function action({ request }: { request: Request }) {
 				sku: variant.sku,
 			});
 		}
-		for (const url of (body.images as string[] | undefined) ?? []) {
-			await addStoreImage(body.productId, url);
+		if (Array.isArray(body.images) && body.images.length) {
+			await syncStoreImages(body.productId, body.images.map(String));
 		}
 		inventoryCache = null;
 		let notifiedSent = 0;

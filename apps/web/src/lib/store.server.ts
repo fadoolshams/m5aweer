@@ -41,6 +41,34 @@ export const addStoreImage = async (productId: string, imageUrl: string): Promis
 	return { ok: false, error: (await response.text()).slice(0, 300) };
 };
 
+
+/** Adds only the images the product does not already have (dashboard saves all images each time). */
+export const syncStoreImages = async (productId: string, imageUrls: string[]): Promise<{ ok: boolean; added: number; error?: string }> => {
+	if (!KEY) return { ok: false, added: 0, error: 'missing-api-key' };
+	const base = (process.env.PUBLIC_SITE_URL ?? '').replace(/\/$/, '');
+	const urls = imageUrls
+		.map(url => (typeof url === 'string' && url.startsWith('/') && base ? `${base}${url}` : url))
+		.filter(url => typeof url === 'string' && /^https?:\/\//.test(url));
+	if (!urls.length) return { ok: true, added: 0 };
+	try {
+		const current = await fetch(`${API}/ecommerce/v1/stores/${STORE}/products/${productId}`, { headers: headers() });
+		const body = current.ok ? ((await current.json()) as { data?: Record<string, unknown> } | Record<string, unknown>) : {};
+		const product = ((body as { data?: Record<string, unknown> }).data ?? body) as Record<string, unknown>;
+		const existing = Array.isArray(product.images)
+			? (product.images as { url?: string }[]).map(image => String(image?.url ?? '').replace(/^https?:\/\/[^/]+/, ''))
+			: [];
+		let added = 0;
+		for (const url of urls) {
+			if (existing.includes(url.replace(/^https?:\/\/[^/]+/, ''))) continue;
+			const result = await addStoreImage(productId, url);
+			if (result.ok) added += 1;
+		}
+		return { ok: true, added };
+	} catch (error) {
+		return { ok: false, added: 0, error: String(error).slice(0, 200) };
+	}
+};
+
 export type NewStoreProduct = {
 	name: string;
 	priceInCents: number;

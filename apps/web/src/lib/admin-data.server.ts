@@ -83,6 +83,8 @@ export type ShopSettings = {
 	};
 	/** Banners and their slides (البنرات). */
 	banners: BannerSettings[];
+	/** Top announcement bar text. */
+	announcement?: string;
 };
 
 export type BannerSlide = { id: string; image: string; active: boolean };

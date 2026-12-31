@@ -1,5 +1,6 @@
 import type { Route } from './+types/shop';
 import { getProducts, EcommerceApiError } from '@/api/ecommerce-api';
+import { applyAdminProductMeta } from '@/lib/product-meta.server';
 import { Catalog } from '@/components/shop/catalog';
 import { seo } from '@/lib/seo';
 import { heroImage } from '@/constants/brand';
@@ -34,7 +35,7 @@ export async function loader({ url }: Route.LoaderArgs) {
 	try {
 		const { products } = await getProducts({ limit: 200, exclude_types: 'subscription' });
 
-		return { products, error: false, query };
+		return { products: applyAdminProductMeta(products), error: false, query };
 	} catch (error) {
 		if (error instanceof EcommerceApiError && error.status === 404) {
 			throw new Response('غير موجود', { status: 404 });

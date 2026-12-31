@@ -1,6 +1,9 @@
 import type { Route } from './+types/home';
 import { seo } from '@/lib/seo';
 import { getProducts, EcommerceApiError } from '@/api/ecommerce-api';
+import { readAdminData } from '@/lib/admin-data.server';
+import { applyAdminProductMeta } from '@/lib/product-meta.server';
+import { categoryNameKeys } from '@/constants/brand';
 import { heroImage } from '@/constants/brand';
 import { Hero } from '@/components/home/hero';
 import { NewArrivals } from '@/components/home/new-arrivals';
@@ -22,6 +25,15 @@ export function meta({ matches, location }: Route.MetaArgs) {
 }
 
 export async function loader() {
+	const admin = readAdminData();
+	const banner = (admin.settings.banners ?? []).find(entry => entry.active !== false);
+	const bannerSlides = (banner?.slides ?? [])
+		.filter(slide => slide.active !== false && slide.image)
+		.map(slide => ({ image: slide.image, to: '/shop' }));
+	const categoryTiles = (admin.categories ?? [])
+		.filter(category => category.active !== false && category.image && !category.parentId)
+		.map(category => ({ title: category.name, titleKey: categoryNameKeys[category.name], image: category.image as string }));
+
 	try {
 		const { products } = await getProducts({
 			limit: 8,
@@ -30,13 +42,13 @@ export async function loader() {
 			order: 'ASC',
 		});
 
-		return { products, error: false };
+		return { products: applyAdminProductMeta(products), error: false, bannerSlides, categoryTiles };
 	} catch (error) {
 		if (error instanceof EcommerceApiError && error.status === 404) {
 			throw new Response('غير موجود', { status: 404 });
 		}
 
-		return { products: [], error: true };
+		return { products: [], error: true, bannerSlides, categoryTiles };
 	}
 }
 
@@ -45,8 +57,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 		<main>
 			<Hero />
 			<NewArrivals products={loaderData.products} error={loaderData.error} />
-			<Categories />
-			<PromoBanner />
+			<Categories tiles={loaderData.categoryTiles} />
+			<PromoBanner slides={loaderData.bannerSlides} />
 			<Recommendations products={loaderData.products} />
 			<InfoCards />
 		</main>

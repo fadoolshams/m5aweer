@@ -32,5 +32,7 @@ export const action = withApi(async ({ request }) => {
 	if (!detected) return apiError(400, 'bad-type');
 	const name = `banner_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${detected.ext}`;
 	fs.writeFileSync(path.join(uploadsDir(), name), buffer);
-	return json({ ok: true, url: `/uploads/${name}` });
+	// Absolute URL so the live store (Hostinger catalogue) can fetch the image too.
+	const origin = process.env.PUBLIC_SITE_URL?.replace(/\/$/, '') || new URL(request.url).origin;
+	return json({ ok: true, url: `${origin}/uploads/${name}`, path: `/uploads/${name}` });
 });
