@@ -5,6 +5,7 @@ import { CATEGORY_NAMES, productInCategory } from '@/lib/catalog';
 import { getProducts } from '@/api/ecommerce-api';
 import { markStockAlertsNotified, pendingStockAlerts, removeStockAlert } from '@/lib/admin-data.server';
 import { sendStockAvailableEmail } from '@/lib/notify.server';
+import { checkAdminPassword, clearAdminCookie, clearLoginFailures, isAuthed, issueAdminCookie, loginThrottled, recordLoginFailure } from '@/lib/admin-auth.server';
 
 type InventoryRow = {
 	productId: string;
@@ -33,23 +34,7 @@ async function notifyPendingStock(productId: string): Promise<{ sent: number; fa
 	return { sent: sentIds.length, failed: failed.length, error: failed[0] };
 }
 
-const COOKIE_NAME = 'mk_admin';
-
-const adminPassword = (): string => process.env.ADMIN_PASSWORD ?? '';
-
-const isAuthed = (request: Request): boolean => {
-	const password = adminPassword();
-	if (!password) return false;
-	const cookie = request.headers.get('Cookie') ?? '';
-	const match = new RegExp(`(?:^|;\\s*)${COOKIE_NAME}=([^;]+)`).exec(cookie);
-	return Boolean(match?.[1]) && decodeURIComponent(match?.[1] ?? '') === password;
-};
-
-const orderTotal = (order: Order): number => {
-	const fromCustomer = Number((order.customer as { total?: string | number } | undefined)?.total);
-	if (Number.isFinite(fromCustomer) && fromCustomer > 0) return Math.round(fromCustomer * 1000);
-	return order.items.reduce((sum, item) => sum + item.priceInCents * item.quantity, 0);
-};
+const orderTotal = (order: Order): number => order.totalCents;
 
 const CAPTURED: OrderStatus[] = ['paid', 'processing', 'shipped', 'completed'];
 
@@ -65,7 +50,7 @@ const buildStats = (orders: Order[], data: AdminData) => {
 		0,
 	);
 	const shippingCollected = captured.reduce(
-		(sum, order) => sum + Number((order.customer as { shippingCost?: string } | undefined)?.shippingCost ?? 0) * 1000,
+		(sum, order) => sum + order.shippingCents,
 		0,
 	);
 	const paymentFees = Math.round((revenue * data.settings.paymentFeePercent) / 100) + data.settings.paymentFeeFixed * captured.length;
@@ -287,18 +272,21 @@ export async function action({ request }: { request: Request }) {
 	};
 
 	if (body.action === 'login') {
-		const password = adminPassword();
-		if (!password || body.password !== password) {
+		if (loginThrottled(request)) {
+			return Response.json({ ok: false, error: 'too-many-attempts' }, { status: 429 });
+		}
+		if (!checkAdminPassword(String(body.password ?? ''))) {
+			recordLoginFailure(request);
 			return Response.json({ ok: false, error: 'bad-password' }, { status: 401 });
 		}
-		return Response.json(
-			{ ok: true },
-			{ headers: { 'Set-Cookie': `${COOKIE_NAME}=${encodeURIComponent(password)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` } },
-		);
+		clearLoginFailures(request);
+		const cookie = issueAdminCookie();
+		if (!cookie) return Response.json({ ok: false, error: 'not-configured' }, { status: 503 });
+		return Response.json({ ok: true }, { headers: { 'Set-Cookie': cookie } });
 	}
 
 	if (body.action === 'logout') {
-		return Response.json({ ok: true }, { headers: { 'Set-Cookie': `${COOKIE_NAME}=; Path=/; Max-Age=0` } });
+		return Response.json({ ok: true }, { headers: { 'Set-Cookie': clearAdminCookie() } });
 	}
 
 	if (!isAuthed(request)) {

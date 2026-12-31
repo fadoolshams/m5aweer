@@ -14,6 +14,12 @@ import {
 
 type Lang = 'ar' | 'en';
 
+export const meta = () => [
+	{ title: 'إتمام الطلب | مخاوير العين' },
+	{ name: 'robots', content: 'noindex, nofollow' },
+	{ name: 'description', content: 'إتمام الطلب والدفع الآمن في متجر مخاوير العين.' },
+];
+
 /**
  * SMSA Express rate list by weight tier, as supplied by the shop owner.
  * Values are the shop currency (BHD). Weight tiers are in kilograms.
@@ -831,7 +837,6 @@ export default function CheckoutPay() {
 							) : null}
 						</div>
 
-						<p style={{ marginTop: 18, textDecoration: 'underline', fontSize: 15 }}>{t.coupon}</p>
 
 						{error ? <p style={{ color: '#c0392b', fontSize: 14, marginTop: 14 }}>{error}</p> : null}
 

@@ -101,7 +101,11 @@ export const action = async ({ request }: { request: Request }) => {
 	const bot = readAdminData().settings.igBot;
 	const raw = await request.text();
 
-	if (bot?.appSecret) {
+	// Fail closed: never accept an unsigned webhook. Without the app secret the bot stays inert.
+	if (!bot?.appSecret) {
+		return Response.json({ ok: false, error: 'not-configured' }, { status: 403 });
+	}
+	{
 		const signature = request.headers.get('x-hub-signature-256') ?? '';
 		const expected = `sha256=${await sha256Hex(raw, bot.appSecret)}`;
 		if (signature.length !== expected.length || signature !== expected) {

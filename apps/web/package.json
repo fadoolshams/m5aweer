@@ -8,7 +8,8 @@
 		"build": "react-router build",
 		"start": "PORT=3000 node --env-file-if-exists=.env server.ts",
 		"lint": "oxlint -c .oxlintrc.json --threads=1 --format default",
-		"typecheck": "react-router typegen && tsc --noEmit --singleThreaded"
+		"typecheck": "react-router typegen && tsc --noEmit --singleThreaded",
+		"test": "bun test"
 	},
 	"dependencies": {
 		"@hookform/resolvers": "^5.2.2",

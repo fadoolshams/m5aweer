@@ -4,6 +4,9 @@ import path from 'node:path';
 
 /** One line of an order, as the customer ordered it. */
 export type OrderItem = {
+	/** Store product + variant, used to price the line and decrement stock server-side. */
+	productId?: string;
+	variantId?: string;
 	title: string;
 	variantTitle?: string;
 	quantity: number;
@@ -22,6 +25,8 @@ export type OrderCustomer = {
 	note?: string;
 	/** Gulf country name, e.g. البحرين / السعودية (added with the checkout rework). */
 	country?: string;
+	/** ISO code (BH, SA, …) used for server-side shipping pricing. */
+	countryCode?: string;
 	/** Governorate / region inside the country. */
 	region?: string;
 	/** توصيل محلي inside Bahrain, سمسا اكسبرس abroad. */
@@ -67,6 +72,10 @@ export type Order = {
 	/** Full movement log: every status change with its timestamp. */
 	history?: { status: OrderStatus; at: string; note?: string }[];
 	tapChargeId: string | null;
+	/** Tap hosted-page URL for the active charge (reused if the buyer retries). */
+	tapRedirectUrl?: string | null;
+	/** Set once the paid order's stock has been decremented. */
+	stockDecremented?: boolean;
 	lang: 'ar' | 'en';
 };
 
@@ -90,7 +99,19 @@ const readAll = (): Order[] => {
 
 const writeAll = (orders: Order[]): void => {
 	fs.mkdirSync(DATA_DIR, { recursive: true });
-	fs.writeFileSync(ORDERS_FILE, JSON.stringify(orders, null, 1), 'utf8');
+	// Write to a temp file then rename (atomic on POSIX) and keep one rolling backup per day.
+	const tmp = `${ORDERS_FILE}.${process.pid}.tmp`;
+	fs.writeFileSync(tmp, JSON.stringify(orders, null, 1), 'utf8');
+	if (fs.existsSync(ORDERS_FILE)) {
+		const backup = `${ORDERS_FILE}.bak`;
+		const day = new Date().toISOString().slice(0, 10);
+		try {
+			if (!fs.existsSync(backup) || fs.statSync(backup).mtime.toISOString().slice(0, 10) !== day) fs.copyFileSync(ORDERS_FILE, backup);
+		} catch {
+			/* backup is best effort */
+		}
+	}
+	fs.renameSync(tmp, ORDERS_FILE);
 };
 
 /** Removes orders by number (used to clear seeded test orders). */

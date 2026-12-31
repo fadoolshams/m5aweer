@@ -6,9 +6,7 @@ type OrderView = {
 	status: 'pending' | 'paid' | 'failed';
 	totalCents: number;
 	currency: string;
-	customerName: string;
 	customerMessage: string;
-	ownerWhatsappUrl: string;
 	items: { title: string; quantity: number; priceInCents: number }[];
 };
 

@@ -1,5 +1,6 @@
 import { apiError, json, withApi } from '@/lib/api.server';
 import { findOrder, updateOrder } from '@/lib/orders.server';
+import { splitPhone } from '@/lib/shipping';
 
 const TAP_CHARGES_URL = 'https://api.tap.company/v2/charges';
 
@@ -43,9 +44,38 @@ const charge = withApi(async ({ request }) => {
 		return apiError(404, 'order not found');
 	}
 
+	// Never charge an order that is already paid, cancelled or fulfilled.
+	if (!['pending', 'failed'].includes(order.status)) {
+		return apiError(409, 'order already settled');
+	}
+
+	// Reuse the active Tap charge instead of creating a second one on retry.
+	if (order.status === 'pending' && order.tapChargeId && secret) {
+		try {
+			const existing = await fetch(`${TAP_CHARGES_URL}/${encodeURIComponent(order.tapChargeId)}`, {
+				headers: { Authorization: `Bearer ${secret}` },
+			});
+			if (existing.ok) {
+				const info = (await existing.json()) as TapCharge;
+				const status = String(info.status ?? '');
+				if (['CAPTURED', 'AUTHORIZED'].includes(status)) {
+					return apiError(409, 'order already paid');
+				}
+				if (['INITIATED', 'IN_PROGRESS', 'PENDING'].includes(status) && info.transaction?.url) {
+					const language = order.lang === 'en' ? 'en' : 'ar';
+					const url = info.transaction.url;
+					const localizedUrl = /[?&]language=/.test(url) ? url.replace(/([?&]language=)[^&]*/, `$1${language}`) : `${url}&language=${language}`;
+					return json({ redirectUrl: localizedUrl, chargeId: info.id ?? order.tapChargeId, reused: true });
+				}
+			}
+		} catch {
+			/* fall through and create a fresh charge */
+		}
+	}
+
 	const origin = new URL(request.url).origin;
 	const [firstName, ...rest] = order.customer.name.split(' ');
-	const phoneDigits = order.customer.phone.replace(/[^\d]/g, '');
+	const { countryCode: dialCode, number: localPhone } = splitPhone(order.customer.phone);
 
 	const payload = {
 		amount: order.totalCents / 1000,
@@ -61,7 +91,7 @@ const charge = withApi(async ({ request }) => {
 			first_name: firstName || order.customer.name,
 			last_name: rest.join(' ') || '-',
 			...(order.customer.email ? { email: order.customer.email } : {}),
-			phone: { country_code: '973', number: phoneDigits.replace(/^973/, '') },
+			phone: { country_code: dialCode, number: localPhone },
 		},
 		source: { id: 'src_all' },
 		redirect: { url: `${origin}/checkout-pay/done?order=${order.number}` },
@@ -102,7 +132,7 @@ const charge = withApi(async ({ request }) => {
 		? redirectUrl.replace(/([?&]language=)[^&]*/, `$1${language}`)
 		: `${redirectUrl}&language=${language}`;
 
-	updateOrder(order.number, { tapChargeId: data.id ?? null });
+	updateOrder(order.number, { tapChargeId: data.id ?? null, tapRedirectUrl: redirectUrl });
 
 	return json({ redirectUrl: localizedUrl, chargeId: data.id ?? null });
 });

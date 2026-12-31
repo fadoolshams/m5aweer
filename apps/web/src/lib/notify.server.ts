@@ -322,7 +322,7 @@ export async function sendStockAvailableEmail(to: string, productTitle: string, 
 	const fromAddress = process.env.SMTP_FROM ?? process.env.SMTP_USER ?? '';
 	const from = fromAddress.includes('<') ? fromAddress : `"${SHOP_NAME}" <${fromAddress}>`;
 	const picture = image
-		? `<tr><td align="center" style="padding:0 0 18px"><img src="${absoluteImage(image)}" alt="${productTitle}" width="260" style="display:block;width:260px;max-width:100%;border-radius:14px;border:0" /></td></tr>`
+		? `<tr><td align="center" style="padding:0 0 18px"><img src="${escapeHtml(absoluteImage(image))}" alt="${escapeHtml(productTitle)}" width="260" style="display:block;width:260px;max-width:100%;border-radius:14px;border:0" /></td></tr>`
 		: '';
 	const html = `<!doctype html><html dir="rtl" lang="ar"><body style="margin:0;padding:24px;background:#faf7f2;font-family:Tahoma,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:18px;padding:28px 22px;border:1px solid #efe4da">

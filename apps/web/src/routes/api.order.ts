@@ -1,18 +1,20 @@
 import { apiError, json, withApi } from '@/lib/api.server';
-import { customerMessage, ownerMessage, whatsappUrl } from '@/lib/notify.server';
-import { findOrder, updateOrder } from '@/lib/orders.server';
-import { sendOrderEmails } from '@/lib/notify.server';
+import { customerMessage } from '@/lib/notify.server';
+import { findOrder } from '@/lib/orders.server';
+import { settleCharge, type TapChargeInfo } from '@/lib/payment.server';
 
 /**
- * The confirmation page's read-only view of one order. Only the fields a buyer already
- * knows are returned, so the endpoint can stay public.
+ * The confirmation page's view of one order.
+ * Public by necessity (the buyer returns from Tap with ?order=&tap_id=), so it returns only
+ * the minimum: no customer name, phone, email, address or owner messages.
+ * When ?tap_id is present the charge is re-read from Tap and applied only if it belongs to
+ * this order and its amount/currency match.
  *
- * GET /api/order?number=7
+ * GET /api/order?number=7&tap_id=...
  */
 const read = withApi(async ({ request }) => {
 	const params = new URL(request.url).searchParams;
-	const raw = params.get('number');
-	const number = Number(raw);
+	const number = Number(params.get('number'));
 
 	if (!Number.isInteger(number) || number <= 0) {
 		return apiError(400, 'invalid order number');
@@ -24,22 +26,18 @@ const read = withApi(async ({ request }) => {
 		return apiError(404, 'order not found');
 	}
 
-	// If the buyer has just returned from Tap, confirm the charge right away (webhook fallback).
 	const tapId = params.get('tap_id');
 	if (order.status !== 'paid' && tapId && process.env.TAP_SECRET_KEY) {
 		try {
 			const response = await fetch(`https://api.tap.company/v2/charges/${encodeURIComponent(tapId)}`, {
 				headers: { Authorization: `Bearer ${process.env.TAP_SECRET_KEY}` },
 			});
-			const charge = (await response.json()) as { status?: string; reference?: { order?: string } };
-			const paid = charge.status === 'CAPTURED' || charge.status === 'AUTHORIZED';
-			const terminalFail = ['DECLINED', 'CANCELLED', 'CANCELED', 'FAILED', 'EXPIRED', 'RESTRICTED', 'ABORTED', 'VOID'].includes(charge.status ?? '');
-			if (paid || terminalFail) {
-				const updated = updateOrder(order.number, { status: paid ? 'paid' : 'failed' });
-				if (paid && updated) await sendOrderEmails(updated);
+			if (response.ok) {
+				const charge = (await response.json()) as TapChargeInfo;
+				await settleCharge(order.number, charge);
 			}
 		} catch {
-			/* keep pending; webhook will settle it */
+			/* keep pending; the webhook will settle it */
 		}
 	}
 
@@ -51,10 +49,8 @@ const read = withApi(async ({ request }) => {
 		totalCents: fresh.totalCents,
 		currency: order.currency,
 		createdAt: order.createdAt,
-		customerName: order.customer.name,
-		items: order.items,
+		items: order.items.map(item => ({ title: item.title, quantity: item.quantity, priceInCents: item.priceInCents })),
 		customerMessage: customerMessage(fresh, fresh.lang),
-		ownerWhatsappUrl: whatsappUrl(ownerMessage(fresh)),
 	});
 });
 

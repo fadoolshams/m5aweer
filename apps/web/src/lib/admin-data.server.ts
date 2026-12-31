@@ -529,7 +529,18 @@ export const readAdminData = (): AdminData => {
 
 export const writeAdminData = (data: AdminData): void => {
 	fs.mkdirSync(DATA_DIR, { recursive: true });
-	fs.writeFileSync(ADMIN_FILE, JSON.stringify(data, null, 1), 'utf8');
+	const tmp = `${ADMIN_FILE}.${process.pid}.tmp`;
+	fs.writeFileSync(tmp, JSON.stringify(data, null, 1), 'utf8');
+	if (fs.existsSync(ADMIN_FILE)) {
+		try {
+			const backup = `${ADMIN_FILE}.bak`;
+			const day = new Date().toISOString().slice(0, 10);
+			if (!fs.existsSync(backup) || fs.statSync(backup).mtime.toISOString().slice(0, 10) !== day) fs.copyFileSync(ADMIN_FILE, backup);
+		} catch {
+			/* backup is best effort */
+		}
+	}
+	fs.renameSync(tmp, ADMIN_FILE);
 };
 
 export const setProductCost = (productId: string, fils: number): AdminData => {
