@@ -43,7 +43,9 @@ export function toAvailabilityProduct(product: ProductListItem): AvailabilityPro
 		price:
 			formatStorePrice(product.price_in_cents, product.currency, product.currency_info) ||
 			product.price_formatted,
-		available: product.purchasable && hasInStockVariant,
+		// The storefront sells every published product through its own checkout (stock is not
+		// decremented there), so the image checker must agree with what the shop shows.
+		available: product.purchasable,
 		stockCount,
 	};
 }
