@@ -143,7 +143,10 @@ export function filterProducts(products: ProductListItem[], filters: CatalogFilt
 			sorted.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 	}
 
-	return sorted;
+	// Sold-out products always come last, whatever the chosen sort.
+	const available = sorted.filter(product => !product.soldOut);
+	const soldOut = sorted.filter(product => product.soldOut);
+	return [...available, ...soldOut];
 }
 
 export const isCatalogSort = (value: string | null): value is CatalogSort =>

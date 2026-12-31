@@ -9,7 +9,9 @@ import { RelatedProducts } from '@/components/product/related-products';
 export async function loader({ params }: Route.LoaderArgs) {
 	try {
 		const fetched = await getProductByHandle(params.handle);
-		const product = (await applyStockAvailability(applyAdminProductMeta([fetched])))[0] ?? fetched;
+		const visible = await applyStockAvailability(applyAdminProductMeta([fetched]));
+		if (!visible.length) throw new Response('المخور غير موجود', { status: 404 });
+		const product = visible[0] ?? fetched;
 		const related = [...product.related_products]
 			.filter(entry => entry.related_type === 'category')
 			.sort((a, b) => a.position - b.position)[0];

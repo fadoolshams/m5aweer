@@ -36,13 +36,15 @@ export async function loader() {
 
 	try {
 		const { products } = await getProducts({
-			limit: 8,
+			limit: 200,
 			exclude_types: 'subscription',
-			sort_by: 'order',
-			order: 'ASC',
 		});
 
-		return { products: await applyStockAvailability(applyAdminProductMeta(products)), error: false, bannerSlides, categoryTiles };
+		const all = await applyStockAvailability(applyAdminProductMeta(products));
+		// Newest first (a newly added product leads the homepage); sold-out items move to the end.
+		const sorted = [...all].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''));
+		const ordered = [...sorted.filter(product => !product.soldOut), ...sorted.filter(product => product.soldOut)].slice(0, 8);
+		return { products: ordered, error: false, bannerSlides, categoryTiles };
 	} catch (error) {
 		if (error instanceof EcommerceApiError && error.status === 404) {
 			throw new Response('غير موجود', { status: 404 });

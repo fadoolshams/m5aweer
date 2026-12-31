@@ -2852,6 +2852,9 @@ export default function AdminPage() {
 												<small>BHD</small> <b dir="ltr">{(sale / 1000).toFixed(2)}</b>
 											</span>
 											<span className="pcard-meta">
+												الشراء <b dir="ltr">{cost ? money(cost) : '—'}</b> · الهامش <b>{cost ? `${margin}%` : '—'}</b>
+											</span>
+											<span className="pcard-meta">
 												SKU-{product.id.replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase()} · بسيط 📦
 											</span>
 											<div className="pcard-foot">

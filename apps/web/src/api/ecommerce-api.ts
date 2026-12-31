@@ -51,7 +51,7 @@ const ECOMMERCE_API_URL = 'https://api-ecommerce.hostinger.com';
 
 /** Product photos are mirrored under our own /media/products — no external CDN (Lamma/zyrosite) needed. */
 const ASSET_CDN_PREFIX = 'https://cdn.zyrosite.com/cdn-ecommerce/store_01MAEN1Y40S7TCRX12SFZA8YAC/assets/';
-const localAsset = (url: string): string => (url && url.startsWith(ASSET_CDN_PREFIX) ? `/media/products/${url.slice(ASSET_CDN_PREFIX.length)}` : url);
+const localAsset = (url: string): string => (url && url.startsWith(ASSET_CDN_PREFIX) ? `/api/catalog-image?src=${encodeURIComponent(url)}` : url);
 const ECOMMERCE_STORE_ID = 'scha_01MAH2R4X3X128HG0G9DZX8R2T';
 const DEFAULT_SEARCH_LIMIT = 15;
 const MAX_SEARCH_LIMIT = 200;

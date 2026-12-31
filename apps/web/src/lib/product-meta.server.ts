@@ -15,13 +15,13 @@ const keyOf = (url: string): string => {
  * so an image added in the dashboard shows on the site even before the store API echoes it.
  */
 export function applyAdminProductMeta<T extends ProductListItem>(products: T[]): T[] {
-	let meta: Record<string, { images?: string[] }> = {};
+	let meta: Record<string, { images?: string[]; draft?: boolean }> = {};
 	try {
-		meta = (readAdminData().productMeta ?? {}) as Record<string, { images?: string[] }>;
+		meta = (readAdminData().productMeta ?? {}) as Record<string, { images?: string[]; draft?: boolean }>;
 	} catch {
 		return products;
 	}
-	return products.map(product => {
+	return products.filter(product => meta[product.id]?.draft !== true).map(product => {
 		const extra = (meta[product.id]?.images ?? []).filter(url => typeof url === 'string' && url.trim().length > 4);
 		if (!extra.length) return product;
 		const seen = new Set<string>();

@@ -911,10 +911,10 @@
 /* Product wizard (Lamma-style 5 steps) */
 .pwx-back { position: fixed; inset: 0; z-index: 200; background: #0e0c0b; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; display: flex; justify-content: center; }
 .pwx { width: 100%; max-width: 540px; min-height: 100vh; display: flex; flex-direction: column; direction: rtl; background: #121010; color: #f5efec; font-family: inherit; padding-bottom: 0; }
-.pwx-toast { position: sticky; top: 0; z-index: 5; background: #7c2d24; color: #ffe9e5; padding: 12px 16px; display: grid; gap: 2px; }
+.pwx-toast { position: sticky; top: 0; z-index: 20; background: #7c2d24; color: #ffe9e5; padding: 12px 16px; display: grid; gap: 2px; }
 .pwx-toast b { font-size: 13px; }
 .pwx-toast span { font-size: 12px; opacity: .9; }
-.pwx-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 8px; }
+.pwx-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; position: sticky; top: 0; z-index: 12; background: #121010; border-bottom: 1px solid #221e1d; }
 .pwx-head-ico { width: 44px; height: 44px; border-radius: 13px; background: #262120; color: #f2ece9; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .pwx-head-text { flex: 1; display: grid; gap: 3px; }
 .pwx-head-text h2 { margin: 0; font-size: 19px; font-weight: 800; }
@@ -942,7 +942,7 @@
 .pwx-body { flex: 1; padding: 14px 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
 .pwx-inline-nav { display: flex; gap: 10px; justify-content: space-between; margin-top: 8px; }
 .pwx-inline-nav .pwx-next, .pwx-inline-nav .pwx-prev { flex: 1; text-align: center; justify-content: center; }
-.pwx-back-arrow { border: 1px solid #322c2b; background: transparent; color: #e9e1d8; width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.pwx-back-arrow { border: 1px solid #4a4240; background: #262120; color: #fff; font-weight: 700; width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .pwx-sec { margin: 4px 0 0; font-size: 15px; font-weight: 700; }
 .pwx-label { margin: 0; font-size: 13px; font-weight: 600; }
 .pwx-type { display: flex; align-items: center; gap: 12px; background: #171514; border: 1px solid #2b2727; border-radius: 16px; padding: 14px; cursor: pointer; color: #f5efec; font-family: inherit; text-align: start; position: relative; }

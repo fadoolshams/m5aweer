@@ -1,12 +1,49 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { apiError, withApi } from '@/lib/api.server';
 
 /**
- * Catalogue images live on hosts that send no CORS headers (`cdn.zyrosite.com`), so a
- * browser `fetch` cannot read their pixels and the availability checker can never compare
- * them. Serve them from our own origin instead: this route does the fetch server-side,
- * where CORS does not apply, and streams the bytes back.
+ * Catalogue images live on hosts that send no CORS headers (`cdn.zyrosite.com`), so we
+ * serve them from our own origin: files already mirrored under /media/products are read
+ * from disk, anything new is fetched once and cached locally. That keeps every product
+ * image working (never a broken "?") even when the store re-hosts an uploaded photo.
  */
 const ALLOWED_HOSTS = new Set(['cdn.zyrosite.com', 'images.hostinger.com', 'api.lamma.ai', 'm5aweeralaeen.com']);
+
+const candidateDirs = (): string[] => {
+	const cwd = process.cwd();
+	return [
+		path.join(cwd, 'apps/web/public/media/products'),
+		path.join(cwd, 'dist/apps/web/client/media/products'),
+		path.join(cwd, 'media/products'),
+	];
+};
+
+const localFileFor = (target: URL): string | null => {
+	if (target.hostname !== 'cdn.zyrosite.com') return null;
+	const name = path.basename(target.pathname);
+	if (!name || !/^[A-Za-z0-9._-]+$/.test(name)) return null;
+	for (const dir of candidateDirs()) {
+		const file = path.join(dir, name);
+		if (fs.existsSync(file)) return file;
+	}
+	return null;
+};
+
+const saveLocally = (target: URL, buffer: Buffer): void => {
+	if (target.hostname !== 'cdn.zyrosite.com') return;
+	const name = path.basename(target.pathname);
+	if (!name || !/^[A-Za-z0-9._-]+$/.test(name)) return;
+	for (const dir of candidateDirs()) {
+		try {
+			if (!fs.existsSync(dir)) continue;
+			fs.writeFileSync(path.join(dir, name), buffer);
+			return;
+		} catch {
+			/* try the next directory */
+		}
+	}
+};
 
 const catalogImage = withApi(async ({ request }) => {
 	const src = new URL(request.url).searchParams.get('src');
@@ -29,6 +66,16 @@ const catalogImage = withApi(async ({ request }) => {
 		return apiError(400, 'unsupported image host');
 	}
 
+	const local = localFileFor(target);
+	if (local) {
+		const type = path.extname(local).toLowerCase();
+		const contentType = type === '.png' ? 'image/png' : type === '.webp' ? 'image/webp' : type === '.gif' ? 'image/gif' : type === '.avif' ? 'image/avif' : 'image/jpeg';
+		return new Response(new Uint8Array(fs.readFileSync(local)), {
+			status: 200,
+			headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=31536000, immutable' },
+		});
+	}
+
 	let upstream: Response;
 
 	try {
@@ -41,7 +88,14 @@ const catalogImage = withApi(async ({ request }) => {
 		return apiError(502, 'image fetch failed');
 	}
 
-	return new Response(upstream.body, {
+	const buffer = Buffer.from(await upstream.arrayBuffer());
+	try {
+		saveLocally(target, buffer);
+	} catch {
+		/* caching is best effort */
+	}
+
+	return new Response(new Uint8Array(buffer), {
 		status: 200,
 		headers: {
 			'Content-Type': upstream.headers.get('Content-Type') ?? 'image/webp',

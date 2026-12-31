@@ -1,6 +1,7 @@
 import type { Route } from './+types/sitemap.xml';
 import { siteOrigin } from '@/lib/site-origin.server';
 import { getProducts } from '@/api/ecommerce-api';
+import { readAdminData } from '@/lib/admin-data.server';
 import { aiReadinessEnabled, publishedAt } from 'virtual:horizons-ai-readiness';
 import { policies } from '@/data/policies';
 
@@ -53,7 +54,11 @@ async function getDynamicEntries(): Promise<SitemapEntry[]> {
  let offset = 0;
  for (;;) {
   const { products, count } = await getProducts({ offset, limit: 2000, exclude_types: 'subscription' });
-  for (const product of products) entries.set(product.id, { path: `/product/${product.url_handle}`, lastmod: product.updated_at || undefined });
+  const meta = readAdminData().productMeta ?? {};
+  for (const product of products) {
+   if ((meta as Record<string, { draft?: boolean }>)[product.id]?.draft === true) continue;
+   entries.set(product.id, { path: `/product/${product.url_handle}`, lastmod: product.updated_at || undefined });
+  }
   offset += products.length;
   if (offset >= count || !products.length) break;
  }
