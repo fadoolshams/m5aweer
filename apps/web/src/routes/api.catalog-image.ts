@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { apiError, withApi } from '@/lib/api.server';
 
 /**
  * Catalogue images live on hosts that send no CORS headers (`cdn.zyrosite.com`), so we
@@ -45,11 +44,11 @@ const saveLocally = (target: URL, buffer: Buffer): void => {
 	}
 };
 
-const catalogImage = withApi(async ({ request }) => {
+export async function loader({ request }: { request: Request }): Promise<Response> {
 	const src = new URL(request.url).searchParams.get('src');
 
 	if (!src) {
-		return apiError(400, 'missing image url');
+		return new Response('missing image url', { status: 400 });
 	}
 
 	let target: URL;
@@ -57,13 +56,13 @@ const catalogImage = withApi(async ({ request }) => {
 	try {
 		target = new URL(src);
 	} catch {
-		return apiError(400, 'invalid image url');
+		return new Response('invalid image url', { status: 400 });
 	}
 
 	// Only https, and only the asset hosts the catalogue actually uses: the query string
 	// comes from the browser, so an open proxy here would be an SSRF hole.
 	if (target.protocol !== 'https:' || !ALLOWED_HOSTS.has(target.hostname)) {
-		return apiError(400, 'unsupported image host');
+		return new Response('unsupported image host', { status: 400 });
 	}
 
 	const local = localFileFor(target);
@@ -81,11 +80,11 @@ const catalogImage = withApi(async ({ request }) => {
 	try {
 		upstream = await fetch(target, { headers: { Accept: 'image/*' } });
 	} catch {
-		return apiError(502, 'image fetch failed');
+		return new Response('image fetch failed', { status: 502 });
 	}
 
 	if (!upstream.ok || !upstream.body) {
-		return apiError(502, 'image fetch failed');
+		return new Response('image fetch failed', { status: 502 });
 	}
 
 	const buffer = Buffer.from(await upstream.arrayBuffer());
@@ -102,6 +101,4 @@ const catalogImage = withApi(async ({ request }) => {
 			'Cache-Control': 'public, max-age=86400',
 		},
 	});
-});
-
-export const loader = catalogImage;
+}
