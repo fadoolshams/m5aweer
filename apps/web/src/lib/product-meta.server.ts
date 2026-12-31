@@ -23,9 +23,11 @@ export function applyAdminProductMeta<T extends ProductListItem>(products: T[]):
 	return products.map(product => {
 		const extra = (meta[product.id]?.images ?? []).filter(url => typeof url === 'string' && url.trim().length > 4);
 		if (!extra.length) return product;
-		const seen = new Set(product.images.map(image => keyOf(image.url)));
-		const merged = [...product.images, ...extra.filter(url => !seen.has(keyOf(url))).map(url => ({ url, order: product.images.length, type: '' }))];
-		const first = merged[0]?.url ?? product.image;
-		return { ...product, image: product.image || first, images: merged };
+		const seen = new Set<string>();
+		const lead = extra.filter(url => (seen.has(keyOf(url)) ? false : (seen.add(keyOf(url)), true)));
+		const rest = product.images.filter(image => (seen.has(keyOf(image.url)) ? false : (seen.add(keyOf(image.url)), true)));
+		// Dashboard-saved images come first so a freshly added image shows as the cover and first gallery photo.
+		const merged = [...lead.map((url, index) => ({ url, order: index, type: '' })), ...rest.map(image => ({ ...image, order: lead.length + image.order }))];
+		return { ...product, image: merged[0]?.url ?? product.image, images: merged };
 	});
 }

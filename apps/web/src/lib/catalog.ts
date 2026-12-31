@@ -12,8 +12,8 @@ export const CATEGORY_NAMES = [
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
 	'عطوري': ['عطر', 'عطور', 'عطوري', 'بخور', 'مسك', 'عود'],
-	'كولكشن الأطفال': ['طفل', 'أطفال', 'اطفال', 'بنت', 'ولد'],
-	'كولكشن الأم وبنتها': ['طقم', 'الأم', 'الام', 'أم', 'ام'],
+	'كولكشن الأطفال': ['طفل', 'أطفال', 'اطفال', 'ولد'],
+	'كولكشن الأم وبنتها': ['طقم'],
 	'كولكشن القطن': ['قطن'],
 	'كولكشن الحرير': ['حرير'],
 	'المخاوير المميزة': ['مخور', 'مخاوير', 'مخورة'],
@@ -21,8 +21,13 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
 
 const stripHtml = (html: string): string => html.replace(/<[^>]*>/g, ' ');
 
-export function productInCategory(product: ProductListItem, category: string): boolean {
+export function productInCategory(product: ProductListItem, category: string, categoryMap?: Record<string, string[]>): boolean {
 	if (!category || category === 'all') {
+		return true;
+	}
+
+	// Explicit dashboard assignment (multi-category) adds the product to the category.
+	if (categoryMap?.[category]?.includes(product.id)) {
 		return true;
 	}
 
@@ -41,8 +46,8 @@ export function productInCategory(product: ProductListItem, category: string): b
 	return keywords.some(keyword => haystack.includes(keyword));
 }
 
-export function categoryCount(products: ProductListItem[], category: string): number {
-	return products.filter(product => productInCategory(product, category)).length;
+export function categoryCount(products: ProductListItem[], category: string, categoryMap?: Record<string, string[]>): number {
+	return products.filter(product => productInCategory(product, category, categoryMap)).length;
 }
 
 export type CatalogSort =
@@ -74,6 +79,7 @@ export const PRICE_PRESETS: { label: string; min?: number; max?: number }[] = [
 export type CatalogFilters = {
 	query?: string;
 	category?: string;
+	categoryMap?: Record<string, string[]>;
 	sort?: CatalogSort;
 	min?: number;
 	max?: number;
@@ -95,7 +101,7 @@ export function filterProducts(products: ProductListItem[], filters: CatalogFilt
 			return false;
 		}
 
-		if (!productInCategory(product, filters.category ?? 'all')) {
+		if (!productInCategory(product, filters.category ?? 'all', filters.categoryMap)) {
 			return false;
 		}
 

@@ -1,5 +1,5 @@
 import { createOrder, findOrdersByNamePrefix, listOrders, removeOrders, updateOrder, type Order, type OrderStatus } from '@/lib/orders.server';
-import { addCategory, addCoupon, addExpense, assignProductToCategory, deleteCategory, deleteCoupon, deletePage, readAdminData, savePage, removeCartSnapshot, removeExpense, renameCategory, reorderCategories, saveSettings, seedCategories, setProductCost, setProductMeta, updateCategory, updateCoupon, type AdminData, type CouponEntry, type ProductMeta } from '@/lib/admin-data.server';
+import { addCategory, addCoupon, addExpense, assignProductToCategory, deleteCategory, deleteCoupon, deletePage, readAdminData, savePage, removeCartSnapshot, removeExpense, renameCategory, reorderCategories, saveSettings, seedCategories, setProductCost, setProductMeta, setProductCategories, updateCategory, updateCoupon, type AdminData, type CouponEntry, type ProductMeta } from '@/lib/admin-data.server';
 import { addStoreImage, createStoreProduct, deleteStoreProduct, listStoreProducts, setStoreVariant, syncStoreImages, updateStoreProduct } from '@/lib/store.server';
 import { CATEGORY_NAMES, productInCategory } from '@/lib/catalog';
 import { getProducts } from '@/api/ecommerce-api';
@@ -269,6 +269,7 @@ export async function action({ request }: { request: Request }) {
 		quantity?: number;
 		variant?: { priceInCents?: number; stock?: number; sku?: string; manageInventory?: boolean };
 		images?: string[];
+		categoryIds?: string[];
 	};
 
 	if (body.action === 'login') {
@@ -666,6 +667,11 @@ export async function action({ request }: { request: Request }) {
 
 	if (body.action === 'category-delete' && typeof body.categoryId === 'string') {
 		return Response.json({ ok: true, admin: deleteCategory(body.categoryId) });
+	}
+
+	if (body.action === 'category-assign-many' && typeof body.productId === 'string' && Array.isArray(body.categoryIds)) {
+		const data = setProductCategories(body.productId, body.categoryIds.map(String));
+		return Response.json({ ok: true, admin: data });
 	}
 
 	if (body.action === 'category-assign' && typeof body.productId === 'string') {

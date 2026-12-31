@@ -228,6 +228,8 @@ export type ProductMeta = {
 	category?: string;
 	/** Dashboard id of the category the product belongs to. */
 	categoryId?: string;
+	/** Multiple dashboard categories the product belongs to (e.g. حرير + العروض + مميزة). */
+	categoryIds?: string[];
 	/** Extra fields saved by the product wizard. */
 	nameEn?: string;
 	description?: string;
@@ -659,6 +661,25 @@ export const assignProductToCategory = (productId: string, categoryId: string | 
 	if (categoryId) {
 		data.productMeta[productId] = { ...(data.productMeta[productId] ?? {}), category: data.categories.find(c => c.id === categoryId)?.name ?? '' };
 	}
+	writeAdminData(data);
+	return data;
+};
+
+/** Sets a product's categories (multi-select): rewrites membership in every dashboard category. */
+export const setProductCategories = (productId: string, categoryIds: string[]): AdminData => {
+	const data = readAdminData();
+	const wanted = new Set(categoryIds);
+	data.categories = data.categories.map(category => {
+		const ids = category.productIds ?? [];
+		const has = ids.includes(productId);
+		const should = wanted.has(category.id);
+		if (should && !has) return { ...category, productIds: [...ids, productId] };
+		if (!should && has) return { ...category, productIds: ids.filter(id => id !== productId) };
+		return category;
+	});
+	const names = data.categories.filter(category => wanted.has(category.id)).map(category => category.name);
+	const existing = data.productMeta[productId] ?? {};
+	data.productMeta[productId] = { ...existing, categoryIds: [...wanted], categoryId: names[0] ? data.categories.find(category => wanted.has(category.id))?.id : '', category: names.join('، ') };
 	writeAdminData(data);
 	return data;
 };

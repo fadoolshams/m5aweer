@@ -178,6 +178,7 @@ export default function ProductWizard({
 							draft: form.status === 'draft',
 							images: form.images,
 							categoryId: form.categoryIds[0],
+							categoryIds: form.categoryIds,
 							nameEn: form.nameEn,
 							description: form.descAr || form.descEn,
 							sku: form.sku,
@@ -189,6 +190,7 @@ export default function ProductWizard({
 						},
 					}),
 				});
+				await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'category-assign-many', productId: form.id, categoryIds: form.categoryIds }) });
 			} else {
 				const response = await fetch('/api/admin', {
 					method: 'POST',
@@ -226,6 +228,7 @@ export default function ProductWizard({
 							draft: form.status === 'draft',
 							images: form.images,
 							categoryId: form.categoryIds[0],
+							categoryIds: form.categoryIds,
 							nameEn: form.nameEn,
 							description: form.descAr || form.descEn,
 							sku: form.sku,
@@ -237,6 +240,7 @@ export default function ProductWizard({
 						},
 					}),
 				});
+				await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'category-assign-many', productId: result.id, categoryIds: form.categoryIds }) });
 			}
 			onSaved();
 		} catch {
@@ -455,7 +459,7 @@ export default function ProductWizard({
 												key={category.id}
 												type="button"
 												className={active ? 'on' : ''}
-												onClick={() => patch({ categoryIds: active ? form.categoryIds.filter(id => id !== category.id) : [category.id] })}
+												onClick={() => patch({ categoryIds: active ? form.categoryIds.filter(id => id !== category.id) : [...form.categoryIds, category.id] })}
 											>
 												{category.name}
 											</button>

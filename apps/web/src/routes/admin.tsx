@@ -79,7 +79,7 @@ type AdminData = {
 	coupons?: Coupon[];
 	productMeta?: Record<
 		string,
-		{ priceFils?: number; costFils?: number; weightKg?: number; featured?: boolean; draft?: boolean; category?: string; categoryId?: string; images?: string[]; nameEn?: string; description?: string; sku?: string; videoUrl?: string; hsCode?: string; origin?: string }
+		{ priceFils?: number; costFils?: number; weightKg?: number; featured?: boolean; draft?: boolean; category?: string; categoryId?: string; categoryIds?: string[]; images?: string[]; nameEn?: string; description?: string; sku?: string; videoUrl?: string; hsCode?: string; origin?: string }
 	>;
 	categories: { id: string; name: string; productIds: string[]; parentId?: string | null; active?: boolean; featured?: boolean; description?: string; nameEn?: string; descriptionEn?: string; image?: string; order?: number }[];
 	pages?: { id: string; title: string; slug: string; type: string; body: string; bodyEn: string; published: boolean; inFooter: boolean; createdAt: string; seoTitle: string; seoDescription: string }[];
@@ -733,6 +733,7 @@ export default function AdminPage() {
 		cost: '',
 		weight: '',
 		categoryId: '',
+		categoryIds: [] as string[],
 		featured: false,
 		draft: false,
 		images: [] as string[],
@@ -1506,6 +1507,7 @@ export default function AdminPage() {
 			cost: String((meta.costFils ?? admin?.productCosts?.[product.id] ?? 0) / 1000),
 			weight: String(meta.weightKg ?? 0.8),
 			categoryId: meta.categoryId ?? '',
+			categoryIds: meta.categoryIds?.length ? meta.categoryIds : meta.categoryId ? [meta.categoryId] : [],
 			featured: Boolean(meta.featured),
 			draft: Boolean(meta.draft),
 			images: meta.images ?? [],
@@ -1575,14 +1577,15 @@ export default function AdminPage() {
 				priceFils: Math.round((Number(metaDraft.price) || 0) * 1000),
 				costFils: Math.round((Number(metaDraft.cost) || 0) * 1000),
 				weightKg: Number(metaDraft.weight) || 0,
-				category: admin?.categories.find(category => category.id === metaDraft.categoryId)?.name ?? '',
-				categoryId: metaDraft.categoryId,
+				category: (admin?.categories ?? []).filter(category => metaDraft.categoryIds.includes(category.id)).map(category => category.name).join('، '),
+				categoryId: metaDraft.categoryIds[0] ?? '',
+				categoryIds: metaDraft.categoryIds,
 				featured: metaDraft.featured,
 				draft: metaDraft.status === 'draft',
 				images: metaDraft.images,
 			},
 		});
-		await post({ action: 'category-assign', productId, categoryId: metaDraft.categoryId || null });
+		await post({ action: 'category-assign-many', productId, categoryIds: metaDraft.categoryIds });
 		setBusy(false);
 		setEditing(null);
 		flash('تم حفظ المنتج في المتجر ✓');
@@ -2851,28 +2854,9 @@ export default function AdminPage() {
 											<span className="pcard-meta">
 												SKU-{product.id.replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase()} · بسيط 📦
 											</span>
-											<span className="pcard-meta">
-												تكلفة <b dir="ltr">{cost ? money(cost) : '—'}</b> · هامش <b>{cost ? `${margin}%` : '—'}</b> · وزن{' '}
-												<b dir="ltr">{(meta.weightKg ?? 0.8).toFixed(2)}kg</b>
-												{meta.category ? ` · ${meta.category}` : ''}
-											</span>
 											<div className="pcard-foot">
 												<button type="button" className="icon-btn" onClick={() => openWizardFor(product)} aria-label="تعديل">
 													✏️
-												</button>
-												<button
-													type="button"
-													className="icon-btn"
-													onClick={() =>
-														setStoreEdit(
-															storeEdit?.id === product.id
-																? null
-																: { id: product.id, name: product.title, description: '', status: meta.draft ? 'draft' : 'published' },
-														)
-													}
-													aria-label="تعديل بيانات المتجر"
-												>
-													🏬
 												</button>
 												<button type="button" className="icon-btn" onClick={() => void duplicateProduct(product)} aria-label="نسخ">
 													⧉
@@ -2947,26 +2931,27 @@ export default function AdminPage() {
 													<span>٦- الوزن (كجم)</span>
 													<input type="number" step="0.1" value={metaDraft.weight} onChange={e => setMetaDraft({ ...metaDraft, weight: e.target.value })} />
 												</label>
-												<label className="field">
-													<span>٧- الفئة</span>
-													<select value={metaDraft.categoryId} onChange={e => setMetaDraft({ ...metaDraft, categoryId: e.target.value })}>
-														<option value="">بدون فئة</option>
-														{(admin?.categories ?? [])
-															.filter(category => !category.parentId)
-															.map(parent => (
-																<optgroup key={parent.id} label={parent.name}>
-																	<option value={parent.id}>{parent.name} (رئيسية)</option>
-																	{(admin?.categories ?? [])
-																		.filter(category => category.parentId === parent.id)
-																		.map(child => (
-																			<option key={child.id} value={child.id}>
-																				— {child.name}
-																			</option>
-																		))}
-																</optgroup>
-															))}
-													</select>
-												</label>
+												<div className="field">
+													<span>٧- الفئات (يمكن اختيار أكثر من واحدة)</span>
+													<div className="cat-multi">
+														{(admin?.categories ?? []).filter(category => !category.parentId).map(parent => {
+															const active = metaDraft.categoryIds.includes(parent.id);
+															return (
+																<button
+																	key={parent.id}
+																	type="button"
+																	className={`cat-pick${active ? ' on' : ''}`}
+																	onClick={() => setMetaDraft(current => ({
+																		...current,
+																		categoryIds: active ? current.categoryIds.filter(id => id !== parent.id) : [...current.categoryIds, parent.id],
+																	}))}
+																>
+																	{active ? '✓ ' : ''}{parent.name}
+																</button>
+															);
+														})}
+													</div>
+												</div>
 											</div>
 
 											<label className="field">
@@ -6890,31 +6875,34 @@ function Styles() {
 			.chips { display: flex; flex-wrap: wrap; gap: 8px; }
 			.track-row { display: flex; flex-wrap: wrap; gap: 8px; }
 			.track-row input { flex: 1 1 140px; }
-			.pcard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 12px; overflow: hidden; }
+			.pcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 10px; overflow: hidden; }
 			.pcard-top { display: flex; align-items: stretch; }
-			.pcard-thumb { position: relative; width: 40%; max-width: 200px; min-width: 132px; flex: none; background: var(--bg); }
+			.pcard-thumb { position: relative; width: 32%; max-width: 132px; min-width: 96px; flex: none; background: var(--bg); }
 			.pcard-thumb > img { width: 100%; height: 100%; object-fit: cover; display: block; }
-			.pcard-thumb-empty { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 120px; font-size: 34px; }
+			.pcard-thumb-empty { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 120px; font-size: 30px; }
 			.pcard-check { position: absolute; top: 6px; inset-inline-start: 6px; }
 			.pcard-check input { width: 18px; height: 18px; accent-color: var(--brand); cursor: pointer; }
 			.pcard-state { position: absolute; bottom: 6px; inset-inline-start: 6px; background: #fff; color: #1f2937; border-radius: 8px; padding: 2px 7px; font-size: 9px; font-weight: 700; line-height: 1.5; box-shadow: 0 1px 3px rgba(0,0,0,.25); white-space: nowrap; }
-			.pcard-info { position: relative; flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 14px 14px 12px; font-size: 13px; min-width: 0; }
-			.pcard-info .star { position: absolute; top: 10px; inset-inline-end: 10px; background: transparent; border: 0; font-size: 22px; color: #c8a24a; cursor: pointer; line-height: 1; padding: 0; }
+			.pcard-info { position: relative; flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 11px 12px 9px; font-size: 12px; min-width: 0; overflow: hidden; }
+			.pcard-info .star { position: absolute; top: 8px; inset-inline-end: 8px; background: transparent; border: 0; font-size: 19px; color: #c8a24a; cursor: pointer; line-height: 1; padding: 0; }
 			.pcard-info .star.on { color: #f0b90b; }
-			.pcard-title { font-size: 16px; color: var(--ink); padding-inline-end: 30px; }
-			.pcard-price { display: flex; align-items: baseline; gap: 6px; }
-			.pcard-price small { font-size: 12px; color: var(--muted); font-weight: 600; }
-			.pcard-price b { font-size: 21px; color: var(--ink); }
-			.pcard-meta { color: var(--muted); font-size: 12px; }
-			.pcard-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
-			.icon-btn { border: 1px solid var(--line); background: var(--card); color: var(--brand); border-radius: 9px; padding: 6px 9px; font-size: 14px; line-height: 1; cursor: pointer; }
+			.pcard-title { font-size: 15px; color: var(--ink); padding-inline-end: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.pcard-price { display: flex; align-items: baseline; gap: 5px; }
+			.pcard-price small { font-size: 11px; color: var(--muted); font-weight: 600; }
+			.pcard-price b { font-size: 18px; color: var(--ink); }
+			.pcard-meta { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			.pcard-foot { display: flex; align-items: center; gap: 5px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); flex-wrap: nowrap; min-width: 0; }
+			.icon-btn { border: 1px solid var(--line); background: var(--card); color: var(--brand); border-radius: 8px; padding: 5px 7px; font-size: 12px; line-height: 1; cursor: pointer; flex: none; }
+			.cat-multi { display: flex; flex-wrap: wrap; gap: 7px; }
+			.cat-pick { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 7px 12px; font-family: inherit; font-size: 12px; cursor: pointer; }
+			.cat-pick.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
 			.icon-btn.danger { color: #b3261e; }
 			.img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-bottom: 12px; }
 			.img-cell { position: relative; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
 			.img-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
 			.img-cell button { position: absolute; top: 4px; inset-inline-end: 4px; background: rgba(0,0,0,.65); color: #fff; border: 0; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 11px; }
 			.field input[type=file] { border: 1px dashed var(--line); background: var(--bg); color: var(--muted); padding: 10px; font-size: 12px; }
-			.pcard-stock { margin-inline-start: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+			.pcard-stock { margin-inline-start: auto; display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; }
 			.pcard-stock b { color: var(--ink); }
 			.stock-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 			.select-all { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font-size: 13px; }

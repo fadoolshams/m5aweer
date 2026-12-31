@@ -1,6 +1,7 @@
 import type { Route } from './+types/shop';
 import { getProducts, EcommerceApiError } from '@/api/ecommerce-api';
 import { applyAdminProductMeta } from '@/lib/product-meta.server';
+import { readAdminData } from '@/lib/admin-data.server';
 import { Catalog } from '@/components/shop/catalog';
 import { seo } from '@/lib/seo';
 import { heroImage } from '@/constants/brand';
@@ -32,16 +33,46 @@ export async function loader({ url }: Route.LoaderArgs) {
 		max,
 	};
 
+	const admin = readAdminData();
+	const categoryMap: Record<string, string[]> = {};
+	for (const category of admin.categories ?? []) {
+		if (category.active === false) continue;
+		categoryMap[category.name] = [...(category.productIds ?? [])];
+	}
+	const featuredCategory = (admin.categories ?? []).find(category => category.name === 'المخاوير المميزة');
+	for (const [productId, meta] of Object.entries(admin.productMeta ?? {})) {
+		if (featuredCategory && (meta as { featured?: boolean }).featured) {
+			categoryMap[featuredCategory.name] = [...(categoryMap[featuredCategory.name] ?? []), productId];
+		}
+		const ids = (meta as { categoryIds?: string[] }).categoryIds ?? ((meta as { categoryId?: string }).categoryId ? [(meta as { categoryId?: string }).categoryId as string] : []);
+		for (const id of ids) {
+			const category = (admin.categories ?? []).find(entry => entry.id === id);
+			if (!category) continue;
+			const list = categoryMap[category.name] ?? [];
+			if (!list.includes(productId)) list.push(productId);
+			categoryMap[category.name] = list;
+		}
+	}
+
 	try {
 		const { products } = await getProducts({ limit: 200, exclude_types: 'subscription' });
+		const metaProducts = applyAdminProductMeta(products);
+		// Keep only categories that actually reference products in the live catalogue;
+		// stale ids (from an older import) fall back to the keyword rules in lib/catalog.
+		const liveIds = new Set(metaProducts.map(product => product.id));
+		const verifiedMap: Record<string, string[]> = {};
+		for (const [name, ids] of Object.entries(categoryMap)) {
+			const live = ids.filter(id => liveIds.has(id));
+			if (live.length) verifiedMap[name] = live;
+		}
 
-		return { products: applyAdminProductMeta(products), error: false, query };
+		return { products: metaProducts, error: false, query, categoryMap: verifiedMap };
 	} catch (error) {
 		if (error instanceof EcommerceApiError && error.status === 404) {
 			throw new Response('غير موجود', { status: 404 });
 		}
 
-		return { products: [], error: true, query };
+		return { products: [], error: true, query, categoryMap };
 	}
 }
 
@@ -53,6 +84,7 @@ export default function Shop({ loaderData }: Route.ComponentProps) {
 				products={loaderData.products}
 				error={loaderData.error}
 				initial={loaderData.query}
+				categoryMap={loaderData.categoryMap}
 			/>
 		</main>
 	);

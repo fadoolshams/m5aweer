@@ -30,10 +30,12 @@ type CatalogProps = {
 	products: ProductListItem[];
 	error: boolean;
 	initial: CatalogFilters;
+	categoryMap?: Record<string, string[]>;
 };
 
 type FiltersPanelProps = {
 	allProducts: ProductListItem[];
+	categoryMap?: Record<string, string[]>;
 	category: string;
 	sort: CatalogSort;
 	minInput: string;
@@ -52,6 +54,7 @@ type FiltersPanelProps = {
 
 function FiltersPanel({
 	allProducts,
+	categoryMap,
 	category,
 	sort,
 	minInput,
@@ -89,7 +92,7 @@ function FiltersPanel({
 						onClick={() => onCategory(name)}
 					>
 						<span>{t(categoryNameKeys[name] ?? name, name)}</span>
-						<span className="count">({categoryCount(allProducts, name)})</span>
+						<span className="count">({categoryCount(allProducts, name, categoryMap)})</span>
 					</button>
 				))}
 			</div>
@@ -157,7 +160,7 @@ function FiltersPanel({
 	);
 }
 
-export function Catalog({ products, error, initial }: CatalogProps) {
+export function Catalog({ products, error, initial, categoryMap }: CatalogProps) {
 	const [query, setQuery] = useState(initial.query ?? '');
 	const [category, setCategory] = useState(initial.category ?? 'all');
 	const [sort, setSort] = useState<CatalogSort>(initial.sort ?? 'newest');
@@ -178,8 +181,8 @@ export function Catalog({ products, error, initial }: CatalogProps) {
 	}, [currency.code, currency.decimals, appliedMin, appliedMax, fromBhdMajor]);
 
 	const shown = useMemo(
-		() => filterProducts(products, { query, category, sort, min: appliedMin, max: appliedMax }),
-		[products, query, category, sort, appliedMin, appliedMax],
+		() => filterProducts(products, { query, category, categoryMap, sort, min: appliedMin, max: appliedMax }),
+		[products, query, category, categoryMap, sort, appliedMin, appliedMax],
 	);
 
 	const activePreset = PRICE_PRESETS.findIndex(
@@ -249,6 +252,7 @@ export function Catalog({ products, error, initial }: CatalogProps) {
 
 	const panelProps: FiltersPanelProps = {
 		allProducts: products,
+		categoryMap,
 		category,
 		sort,
 		minInput,
