@@ -2,7 +2,7 @@ import type { Route } from './+types/home';
 import { seo } from '@/lib/seo';
 import { getProducts, EcommerceApiError } from '@/api/ecommerce-api';
 import { readAdminData } from '@/lib/admin-data.server';
-import { applyAdminProductMeta } from '@/lib/product-meta.server';
+import { applyAdminProductMeta, applyStockAvailability } from '@/lib/product-meta.server';
 import { categoryNameKeys } from '@/constants/brand';
 import { heroImage } from '@/constants/brand';
 import { Hero } from '@/components/home/hero';
@@ -42,7 +42,7 @@ export async function loader() {
 			order: 'ASC',
 		});
 
-		return { products: applyAdminProductMeta(products), error: false, bannerSlides, categoryTiles };
+		return { products: await applyStockAvailability(applyAdminProductMeta(products)), error: false, bannerSlides, categoryTiles };
 	} catch (error) {
 		if (error instanceof EcommerceApiError && error.status === 404) {
 			throw new Response('غير موجود', { status: 404 });

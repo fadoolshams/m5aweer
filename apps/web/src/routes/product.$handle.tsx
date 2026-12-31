@@ -1,6 +1,6 @@
 import type { Route } from './+types/product.$handle';
 import { getProductByHandle, getProducts, EcommerceApiError, toPriceUnits } from '@/api/ecommerce-api';
-import { applyAdminProductMeta } from '@/lib/product-meta.server';
+import { applyAdminProductMeta, applyStockAvailability } from '@/lib/product-meta.server';
 import { seo, absoluteUrl, siteOriginFrom } from '@/lib/seo';
 import { ProductDetail } from '@/components/product/product-detail';
 import { ProductReviews } from '@/components/product/product-reviews';
@@ -9,7 +9,7 @@ import { RelatedProducts } from '@/components/product/related-products';
 export async function loader({ params }: Route.LoaderArgs) {
 	try {
 		const fetched = await getProductByHandle(params.handle);
-		const product = applyAdminProductMeta([fetched])[0] ?? fetched;
+		const product = (await applyStockAvailability(applyAdminProductMeta([fetched])))[0] ?? fetched;
 		const related = [...product.related_products]
 			.filter(entry => entry.related_type === 'category')
 			.sort((a, b) => a.position - b.position)[0];
@@ -21,7 +21,7 @@ export async function loader({ params }: Route.LoaderArgs) {
 				})
 			: { products: [] };
 
-		return { product, related: applyAdminProductMeta(products).filter(item => item.id !== product.id).slice(0, 4) };
+		return { product, related: (await applyStockAvailability(applyAdminProductMeta(products))).filter(item => item.id !== product.id).slice(0, 4) };
 	} catch (error) {
 		if (error instanceof EcommerceApiError && error.status === 404) {
 			throw new Response('المخور غير موجود', { status: 404 });

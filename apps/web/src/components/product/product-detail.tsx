@@ -129,6 +129,11 @@ export function ProductDetail({ product }: { product: Product }) {
 						{activeImage && (
 							<img src={activeImage} alt={product.title} width={900} height={1125} fetchPriority="high" />
 						)}
+						{isOutOfStock && (
+							<span className="sold-out-overlay">
+								<span>{t('soldOut', 'نفدت الكمية')}</span>
+							</span>
+						)}
 					</div>
 					{gallery.length > 1 && (
 						<div className="thumbs">

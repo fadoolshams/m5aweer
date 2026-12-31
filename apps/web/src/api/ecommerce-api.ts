@@ -355,6 +355,8 @@ export type ProductListItem = {
 	 * only the switch, so a detail page still checks variant stock.
 	 */
 	purchasable: boolean;
+	/** True when tracked stock is zero (set server-side for the storefront). */
+	soldOut?: boolean;
 	order: number;
 	site_product_selection: string | null;
 	images: ProductImage[];

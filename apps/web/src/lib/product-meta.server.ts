@@ -1,5 +1,6 @@
 import type { ProductListItem } from '@/api/ecommerce-api';
 import { readAdminData } from '@/lib/admin-data.server';
+import { inventoryMap } from '@/lib/inventory.server';
 
 const keyOf = (url: string): string => {
 	try {
@@ -29,5 +30,25 @@ export function applyAdminProductMeta<T extends ProductListItem>(products: T[]):
 		// Dashboard-saved images come first so a freshly added image shows as the cover and first gallery photo.
 		const merged = [...lead.map((url, index) => ({ url, order: index, type: '' })), ...rest.map(image => ({ ...image, order: lead.length + image.order }))];
 		return { ...product, image: merged[0]?.url ?? product.image, images: merged };
+	});
+}
+
+
+/** Marks products whose tracked stock reached zero as sold out (storefront shows «نفدت الكمية»). */
+export async function applyStockAvailability<T extends ProductListItem>(products: T[]): Promise<T[]> {
+	let stock: Awaited<ReturnType<typeof inventoryMap>>;
+	try {
+		stock = await inventoryMap();
+	} catch {
+		return products;
+	}
+	return products.map(product => {
+		const variants = stock.get(product.id);
+		if (!variants) return product;
+		const tracked = [...variants.values()].filter(variant => variant.manage);
+		if (!tracked.length) return product;
+		const total = tracked.reduce((sum, variant) => sum + variant.qty, 0);
+		if (total > 0) return product;
+		return { ...product, soldOut: true, purchasable: false };
 	});
 }

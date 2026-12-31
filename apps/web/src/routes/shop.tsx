@@ -1,6 +1,6 @@
 import type { Route } from './+types/shop';
 import { getProducts, EcommerceApiError } from '@/api/ecommerce-api';
-import { applyAdminProductMeta } from '@/lib/product-meta.server';
+import { applyAdminProductMeta, applyStockAvailability } from '@/lib/product-meta.server';
 import { readAdminData } from '@/lib/admin-data.server';
 import { Catalog } from '@/components/shop/catalog';
 import { seo } from '@/lib/seo';
@@ -56,7 +56,7 @@ export async function loader({ url }: Route.LoaderArgs) {
 
 	try {
 		const { products } = await getProducts({ limit: 200, exclude_types: 'subscription' });
-		const metaProducts = applyAdminProductMeta(products);
+		const metaProducts = await applyStockAvailability(applyAdminProductMeta(products));
 		// Keep only categories that actually reference products in the live catalogue;
 		// stale ids (from an older import) fall back to the keyword rules in lib/catalog.
 		const liveIds = new Set(metaProducts.map(product => product.id));

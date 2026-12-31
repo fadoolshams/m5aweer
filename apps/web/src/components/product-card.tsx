@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowUpLeft, Check, ShoppingBag, Sparkles } from 'lucide-react';
+import { ArrowUpLeft, Check, Eye, ShoppingBag, Sparkles } from 'lucide-react';
 import type { ProductListItem } from '@/api/ecommerce-api';
 import { useCart, cartLineFromVariant } from '@/hooks/use-ecommerce-cart';
 import { useCurrency } from '@/hooks/use-currency';
@@ -18,8 +18,10 @@ export function ProductCard({ product }: { product: ProductListItem }) {
 	const badge = product.ribbon_text || t('featured', 'مميز');
 	const isBooking = product.type.value === 'booking';
 	const variant = product.variants[0];
+	const soldOut = product.soldOut === true;
 	const canQuickAdd = Boolean(
-		product.purchasable
+		!soldOut
+		&& product.purchasable
 		&& !isBooking
 		&& product.options.length === 0
 		&& product.variants.length === 1
@@ -53,6 +55,11 @@ export function ProductCard({ product }: { product: ProductListItem }) {
 					{secondaryImage && (
 						<img src={secondaryImage} alt="" width={600} height={600} loading="lazy" className="secondary" aria-hidden />
 					)}
+					{soldOut && (
+						<span className="sold-out-overlay">
+							<span>{t('soldOut', 'نفدت الكمية')}</span>
+						</span>
+					)}
 					<span className="product-badge">
 						<Sparkles size={10} strokeWidth={2} />
 						{badge}
@@ -70,8 +77,8 @@ export function ProductCard({ product }: { product: ProductListItem }) {
 					{added ? <Check size={15} /> : <ShoppingBag size={14} strokeWidth={1.6} />}
 				</button>
 			) : (
-				<Link to={href} className="quick-add" aria-label={fill(t('viewDetailsAria', 'عرض التفاصيل: {title}'), { title: product.title })}>
-					<ArrowUpLeft size={15} strokeWidth={1.6} />
+				<Link to={href} className="quick-add" aria-label={soldOut ? fill(t('soldOutAria', 'نفدت الكمية: {title}'), { title: product.title }) : fill(t('viewDetailsAria', 'عرض التفاصيل: {title}'), { title: product.title })}>
+					{soldOut ? <Eye size={16} strokeWidth={1.6} /> : <ArrowUpLeft size={15} strokeWidth={1.6} />}
 				</Link>
 			)}
 
