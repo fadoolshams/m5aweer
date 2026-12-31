@@ -10,6 +10,7 @@ export type WizardInitial = {
 	descAr: string;
 	descEn: string;
 	price: string;
+	cost: string;
 	sku: string;
 	stock: string;
 	weight: string;
@@ -36,6 +37,7 @@ const EMPTY: WizardInitial = {
 	descAr: '',
 	descEn: '',
 	price: '',
+	cost: '',
 	sku: '',
 	stock: '',
 	weight: '',
@@ -173,6 +175,7 @@ export default function ProductWizard({
 						productId: form.id,
 						meta: {
 							priceFils: Math.round(price * 1000),
+							costFils: Math.round((Number(form.cost) || 0) * 1000),
 							weightKg: Number(form.weight) || 0,
 							featured: form.featured,
 							draft: form.status === 'draft',
@@ -223,6 +226,7 @@ export default function ProductWizard({
 						productId: result.id,
 						meta: {
 							priceFils: Math.round(price * 1000),
+							costFils: Math.round((Number(form.cost) || 0) * 1000),
 							weightKg: Number(form.weight) || 0,
 							featured: form.featured,
 							draft: form.status === 'draft',
@@ -525,10 +529,25 @@ export default function ProductWizard({
 									<label className="pwx-field"><span>رقم المنتج التعريفي</span>
 										<input type="text" dir="ltr" className="pwx-in" placeholder="SKU" value={form.sku} onChange={event => patch({ sku: event.target.value })} />
 									</label>
-									<label className="pwx-field"><span>السعر <span className="req">*</span></span>
+									<label className="pwx-field"><span>سعر البيع <span className="req">*</span></span>
 										<input type="text" inputMode="decimal" dir="ltr" className={form.price ? 'pwx-in' : 'pwx-in err'} placeholder="0.00" value={form.price} onChange={event => patch({ price: event.target.value })} />
 									</label>
+									<label className="pwx-field"><span>سعر الشراء (التكلفة)</span>
+										<input type="text" inputMode="decimal" dir="ltr" className="pwx-in" placeholder="0.00" value={form.cost} onChange={event => patch({ cost: event.target.value })} />
+									</label>
 								</div>
+								{(() => {
+									const sale = Number(form.price) || 0;
+									const buy = Number(form.cost) || 0;
+									const profit = sale - buy;
+									const margin = sale > 0 ? Math.round((profit / sale) * 1000) / 10 : 0;
+									return (
+										<div className="pwx-profit">
+											<span>الربح: <b dir="ltr">{profit.toFixed(3)}</b> د.ب</span>
+											<span>الفائدة: <b dir="ltr">{margin}%</b></span>
+										</div>
+									);
+								})()}
 								<small>يجب كتابة أرقام إنجليزية فقط 123</small>
 								<label className="pwx-field"><span>الوزن (كجم)</span>
 									<input type="text" inputMode="decimal" dir="ltr" className="pwx-in" placeholder="KG 0.00" value={form.weight} onChange={event => patch({ weight: event.target.value })} />
@@ -638,6 +657,7 @@ export default function ProductWizard({
 									icon: <Package size={18} />,
 									rows: [
 										['السعر', form.price || '-'],
+										['سعر الشراء', form.cost || '-'],
 										['الكمية', form.manageStock ? form.stock || '0' : '-'],
 										['الوزن', form.weight ? `${form.weight} كجم` : '-'],
 									],
