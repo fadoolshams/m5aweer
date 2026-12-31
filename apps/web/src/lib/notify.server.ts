@@ -65,6 +65,13 @@ export function ownerMessage(order: Order): string {
 		.join('\n');
 }
 
+const SITE_ORIGIN = process.env.PUBLIC_SITE_URL || 'https://obliging-forestgreen-chamois-20.hostingersite.com';
+/** Email clients need absolute image URLs — mirrored catalogue photos are stored relative (/media/products/…). */
+const absoluteImage = (url?: string | null): string => {
+	if (!url) return '';
+	return url.startsWith('/') ? `${SITE_ORIGIN}${url}` : url;
+};
+
 const escapeHtml = (value: string): string =>
 	value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
 
@@ -79,7 +86,7 @@ function itemRowsHtml(order: Order): string {
 				<td style="padding:14px 0;border-bottom:1px solid #2f272b;">
 					<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 						<tr>
-							${item.image ? `<td width="76" valign="middle"><img src="${escapeHtml(item.image)}" width="66" height="66" alt="" style="border-radius:8px;border:1px solid #2f272b;display:block;"></td>` : ''}
+							${item.image ? `<td width="76" valign="middle"><img src="${escapeHtml(absoluteImage(item.image))}" width="66" height="66" alt="" style="border-radius:8px;border:1px solid #2f272b;display:block;"></td>` : ''}
 							<td valign="middle" style="font-family:'Cairo',Arial,sans-serif;font-size:15px;color:#e9a9bd;line-height:1.7;padding-inline-start:12px;">
 								${escapeHtml(item.title)}${item.variantTitle ? ` — ${escapeHtml(item.variantTitle)}` : ''}<br>
 								<span style="color:#cbbfc4;font-size:13px;" dir="ltr">${formatAmount(item.priceInCents, order.currency)} × ${item.quantity}</span>
@@ -315,7 +322,7 @@ export async function sendStockAvailableEmail(to: string, productTitle: string, 
 	const fromAddress = process.env.SMTP_FROM ?? process.env.SMTP_USER ?? '';
 	const from = fromAddress.includes('<') ? fromAddress : `"${SHOP_NAME}" <${fromAddress}>`;
 	const picture = image
-		? `<tr><td align="center" style="padding:0 0 18px"><img src="${image}" alt="${productTitle}" width="260" style="display:block;width:260px;max-width:100%;border-radius:14px;border:0" /></td></tr>`
+		? `<tr><td align="center" style="padding:0 0 18px"><img src="${absoluteImage(image)}" alt="${productTitle}" width="260" style="display:block;width:260px;max-width:100%;border-radius:14px;border:0" /></td></tr>`
 		: '';
 	const html = `<!doctype html><html dir="rtl" lang="ar"><body style="margin:0;padding:24px;background:#faf7f2;font-family:Tahoma,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:18px;padding:28px 22px;border:1px solid #efe4da">
