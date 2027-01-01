@@ -519,6 +519,12 @@ export async function action({ request }: { request: Request }) {
 		return Response.json({ ok: true, removed: removeOrders(numbers), numbers });
 	}
 
+	if (body.action === 'clear-all-orders') {
+		const numbers = listOrders().map(order => order.number);
+		const removed = removeOrders(numbers);
+		return Response.json({ ok: true, removed, remaining: listOrders().length });
+	}
+
 	if (body.action === 'store-product' && typeof body.productId === 'string' && body.patch) {
 		const result = await updateStoreProduct(body.productId, body.patch as { name?: string; description?: string; status?: 'published' | 'draft' });
 		return Response.json(result, { status: result.ok ? 200 : 400 });
