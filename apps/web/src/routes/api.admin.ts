@@ -1,4 +1,5 @@
-import { createOrder, findOrdersByNamePrefix, listOrders, removeOrders, updateOrder, type Order, type OrderStatus } from '@/lib/orders.server';
+import { createOrder, findOrdersByNamePrefix, listOrders, readBackupOrders, removeOrders, updateOrder, type Order, type OrderStatus } from '@/lib/orders.server';
+import { incrementStock } from '@/lib/inventory.server';
 import { addCategory, addCoupon, addExpense, assignProductToCategory, deleteCategory, deleteCoupon, deletePage, readAdminData, savePage, removeCartSnapshot, removeExpense, renameCategory, reorderCategories, saveSettings, seedCategories, setProductCost, setProductMeta, setProductCategories, updateCategory, updateCoupon, type AdminData, type CouponEntry, type ProductMeta } from '@/lib/admin-data.server';
 import { addStoreImage, createStoreProduct, deleteStoreProduct, listStoreProducts, setStoreVariant, syncStoreImages, updateStoreProduct } from '@/lib/store.server';
 import { CATEGORY_NAMES, productInCategory } from '@/lib/catalog';
@@ -270,6 +271,7 @@ export async function action({ request }: { request: Request }) {
 		variant?: { priceInCents?: number; stock?: number; sku?: string; manageInventory?: boolean };
 		images?: string[];
 		categoryIds?: string[];
+	dryRun?: boolean;
 	};
 
 	if (body.action === 'login') {
@@ -523,6 +525,40 @@ export async function action({ request }: { request: Request }) {
 		const numbers = listOrders().map(order => order.number);
 		const removed = removeOrders(numbers);
 		return Response.json({ ok: true, removed, remaining: listOrders().length });
+	}
+
+	if (body.action === 'backup-orders-info') {
+		const backup = readBackupOrders();
+		return Response.json({
+			ok: true,
+			count: backup.length,
+			numbers: backup.map(order => order.number),
+			paid: backup.filter(order => ['paid', 'processing', 'shipped', 'completed'].includes(order.status)).length,
+			decremented: backup.filter(order => order.stockDecremented === true).length,
+		});
+	}
+
+	if (body.action === 'restore-stock-from-backup') {
+		const backup = readBackupOrders();
+		const orders = backup.filter(order => order.stockDecremented === true && ['paid', 'processing', 'shipped', 'completed'].includes(order.status));
+		const totals = new Map<string, { productId: string; variantId: string; title: string; quantity: number }>();
+		for (const order of orders) {
+			for (const item of order.items) {
+				if (!item.productId) continue;
+				const key = `${item.productId}::${item.variantId ?? ''}`;
+				const current = totals.get(key);
+				if (current) current.quantity += item.quantity;
+				else totals.set(key, { productId: item.productId, variantId: item.variantId ?? '', title: item.title, quantity: item.quantity });
+			}
+		}
+		const plan = [...totals.values()];
+		if (body.dryRun === true) return Response.json({ ok: true, dryRun: true, orders: orders.length, lines: plan });
+		const results = [];
+		for (const line of plan) {
+			const done = await incrementStock(line.productId, line.variantId, line.quantity);
+			results.push({ ...line, restored: done });
+		}
+		return Response.json({ ok: true, orders: orders.length, results });
 	}
 
 	if (body.action === 'store-product' && typeof body.productId === 'string' && body.patch) {

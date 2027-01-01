@@ -87,6 +87,18 @@ export type Order = {
 const DATA_DIR = process.env.ORDERS_DIR ?? path.join(os.homedir(), 'makhawir-orders');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 
+const readFrom = (file: string): Order[] => {
+	try {
+		const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+		return Array.isArray(parsed) ? (parsed as Order[]) : [];
+	} catch {
+		return [];
+	}
+};
+
+/** Orders snapshot kept from the rolling daily backup (used to undo stock effects). */
+export const readBackupOrders = (): Order[] => readFrom(`${ORDERS_FILE}.bak`);
+
 const readAll = (): Order[] => {
 	try {
 		const parsed: unknown = JSON.parse(fs.readFileSync(ORDERS_FILE, 'utf8'));

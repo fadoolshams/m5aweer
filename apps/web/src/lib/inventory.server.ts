@@ -15,8 +15,8 @@ type VariantStock = { id: string; manage: boolean; qty: number };
 let cache: { at: number; map: Map<string, Map<string, VariantStock>> } | null = null;
 const TTL = 60 * 1000;
 
-export async function inventoryMap(): Promise<Map<string, Map<string, VariantStock>>> {
-	if (cache && Date.now() - cache.at < TTL) return cache.map;
+export async function inventoryMap(force = false): Promise<Map<string, Map<string, VariantStock>>> {
+	if (!force && cache && Date.now() - cache.at < TTL) return cache.map;
 	const map = new Map<string, Map<string, VariantStock>>();
 	const key = KEY();
 	if (!key) return map;
@@ -67,6 +67,30 @@ export async function decrementStock(productId: string, variantId: string, quant
 		const entry = map.get(productId)?.get(variantId) ?? map.get(productId)?.values().next().value;
 		if (!entry || !entry.manage) return false;
 		const next = Math.max(0, entry.qty - quantity);
+		const response = await fetch(`${API}/ecommerce/v1/stores/${STORE()}/products/${productId}/variants/batch`, {
+			method: 'PATCH',
+			headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+			body: JSON.stringify({ variants: [{ variant_id: entry.id, inventory_quantity: next }] }),
+		});
+		if (response.ok) {
+			entry.qty = next;
+			return true;
+		}
+	} catch {
+		/* best effort */
+	}
+	return false;
+}
+
+/** Increments a variant's inventory back (undoing a paid order). Best effort; never throws. */
+export async function incrementStock(productId: string, variantId: string, quantity: number): Promise<boolean> {
+	const key = KEY();
+	if (!key || !productId || quantity <= 0) return false;
+	try {
+		const map = await inventoryMap(true);
+		const entry = map.get(productId)?.get(variantId) ?? map.get(productId)?.values().next().value;
+		if (!entry || !entry.manage) return false;
+		const next = entry.qty + quantity;
 		const response = await fetch(`${API}/ecommerce/v1/stores/${STORE()}/products/${productId}/variants/batch`, {
 			method: 'PATCH',
 			headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', 'Content-Type': 'application/json' },
