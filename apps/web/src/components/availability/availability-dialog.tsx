@@ -4,7 +4,6 @@ import {
 	CircleCheck,
 	CircleX,
 	ImageUp,
-	MessageCircle,
 	RefreshCw,
 	ScanSearch,
 	X,
@@ -15,8 +14,7 @@ import {
 	type AvailabilityProduct,
 } from '@/lib/availability';
 import { signatureFromObjectUrl, signatureFromRemoteUrl } from '@/lib/image-signature';
-import { fill, useI18n } from '@/lib/i18n';
-import { contact } from '@/constants/brand';
+import { useI18n } from '@/lib/i18n';
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
@@ -189,15 +187,6 @@ export function AvailabilityDialog({ open, onClose }: AvailabilityDialogProps) {
 	const isAvailable = result?.kind === 'available';
 	const statusClass = isAvailable ? 'ok' : result?.kind === 'not-found' ? 'warn' : 'no';
 
-	const whatsappHref = (() => {
-		const title = product?.title ?? '';
-		const message = title
-			? fill(t('availWhatsappProduct', 'مرحبًا، أود الاستفسار عن توفر «{title}» في مخاوير العين.'), { title })
-			: t('availWhatsappGeneric', 'مرحبًا، أود الاستفسار عن توفر تصميم في مخاوير العين.');
-
-		return `${contact.whatsapp}?text=${encodeURIComponent(message)}`;
-	})();
-
 	return (
 		<div
 			className="avail-overlay"
@@ -256,7 +245,7 @@ export function AvailabilityDialog({ open, onClose }: AvailabilityDialogProps) {
 								<>
 									<h3>{t('availNotFoundTitle', 'لم نعثر على التصميم في تشكيلتنا')}</h3>
 									<p>
-										{t('availNotFoundText', 'قد يكون التصميم غير متوفر حاليًا أو أن الصورة غير واضحة. جرّبي صورة أوضح، أو أرسلي الصورة لنا عبر واتساب وسنساعدك في البحث.')}
+										{t('availNotFoundText', 'قد يكون التصميم غير متوفر حاليًا أو أن الصورة غير واضحة. جرّبي صورة أوضح.')}
 									</p>
 								</>
 							)}
@@ -291,29 +280,6 @@ export function AvailabilityDialog({ open, onClose }: AvailabilityDialogProps) {
 									</Link>
 								)}
 
-								{result.kind === 'not-found' && (
-									<a
-										className="button dark"
-										href={whatsappHref}
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										<MessageCircle size={16} />
-										{t('availSendImage', 'أرسلي الصورة عبر واتساب')}
-									</a>
-								)}
-
-								{result.kind === 'out-of-stock' && (
-									<a
-										className="button dark"
-										href={whatsappHref}
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										<MessageCircle size={16} />
-										{t('availSendImage', 'أرسلي الصورة عبر واتساب')}
-									</a>
-								)}
 
 								{result.kind === 'out-of-stock' && (
 									<div className="avail-notify">
@@ -457,20 +423,9 @@ export function AvailabilityDialog({ open, onClose }: AvailabilityDialogProps) {
 							</div>
 
 							{phase === 'error' && (
-								<>
-									<p className="avail-error" role="alert">
-										{t('availErrorText', 'تعذّر إكمال التحقق الآن. تأكدي من اتصالك بالإنترنت ثم حاولي مرة أخرى.')}
-									</p>
-									<a
-										className="button dark avail-wa-fallback"
-										href={whatsappHref}
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										<MessageCircle size={16} />
-										{t('availSendImage', 'أرسلي الصورة عبر واتساب')}
-									</a>
-								</>
+								<p className="avail-error" role="alert">
+									{t('availErrorText', 'تعذّر إكمال التحقق الآن. تأكدي من اتصالك بالإنترنت ثم حاولي مرة أخرى.')}
+								</p>
 							)}
 
 							<button
