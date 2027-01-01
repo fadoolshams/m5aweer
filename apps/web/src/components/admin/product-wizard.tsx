@@ -541,6 +541,7 @@ export default function ProductWizard({
 									const buy = Number(form.cost) || 0;
 									const profit = sale - buy;
 									const margin = sale > 0 ? Math.round((profit / sale) * 1000) / 10 : 0;
+									if (form.cost.trim() === '') return null;
 									return (
 										<div className="pwx-profit">
 											<span>الربح: <b dir="ltr">{profit.toFixed(3)}</b> د.ب</span>

@@ -958,7 +958,8 @@
 .pwx-field { display: grid; gap: 7px; }
 .pwx-field > span { font-size: 13px; font-weight: 600; color: #f2ece9; }
 .pwx-field small { color: #8f8682; font-size: 11px; line-height: 1.6; }
-.pwx-in { width: 100%; background: #1a1716; border: 1px solid #2f2a29; border-radius: 12px; padding: 13px; color: #f0eae7; font-family: inherit; font-size: 14px; }
+.pwx-in { width: 100%; background: #1a1716; border: 1px solid #2f2a29; border-radius: 12px; padding: 13px; color: #f0eae7; font-family: inherit; font-size: 16px; min-height: 46px; box-sizing: border-box; }
+@media (max-width: 860px) { .pwx-in, .pwx-field input, .pwx-field select, .pwx-field textarea { font-size: 16px !important; } }
 .pwx-in.err { border-color: #b3402f; }
 .pwx-perr { color: #f1846f !important; }
 .pwx-short { display: flex; gap: 8px; align-items: center; }

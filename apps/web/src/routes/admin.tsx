@@ -1479,7 +1479,7 @@ export default function AdminPage() {
 			descAr: meta.description ?? '',
 			descEn: '',
 			price: String(((meta.priceFils ?? priceToFils(product.price)) || 0) / 1000),
-			cost: String((meta.costFils ?? admin?.productCosts?.[product.id] ?? 0) / 1000),
+			cost: (() => { const raw = meta.costFils ?? admin?.productCosts?.[product.id] ?? 0; return raw > 0 ? String(raw / 1000) : ''; })(),
 			sku: meta.sku ?? '',
 			stock: String(product.stockCount ?? 0),
 			weight: String(meta.weightKg ?? 0.8),
@@ -7519,6 +7519,7 @@ function Styles() {
 			.catx-close { border: 0; background: transparent; color: #e9e1d8; font-size: 18px; cursor: pointer; }
 			.catx-head h2 { margin: 0; font-size: 18px; color: #f5efec; font-weight: 800; flex: 1; }
 			.catx-back-btn { border: 1px solid #4a4240; background: #262120; color: #fff; font-family: inherit; font-weight: 700; font-size: 13px; border-radius: 10px; padding: 8px 14px; cursor: pointer; flex: none; }
+			@media (max-width: 860px) { input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px !important; } }
 			.catx-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: #1c1918; border: 1px solid #2b2727; border-radius: 14px; padding: 4px; margin: 4px 16px 0; }
 			.catx-tabs button { background: transparent; border: 0; border-radius: 10px; color: #a49b97; font-family: inherit; font-size: 13.5px; padding: 11px 6px; cursor: pointer; }
 			.catx-tabs button.on { background: #262120; color: #f5efec; font-weight: 700; }
