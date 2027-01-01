@@ -304,6 +304,18 @@ export function AvailabilityDialog({ open, onClose }: AvailabilityDialogProps) {
 								)}
 
 								{result.kind === 'out-of-stock' && (
+									<a
+										className="button dark"
+										href={whatsappHref}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										<MessageCircle size={16} />
+										{t('availSendImage', 'أرسلي الصورة عبر واتساب')}
+									</a>
+								)}
+
+								{result.kind === 'out-of-stock' && (
 									<div className="avail-notify">
 										{notifyDone ? (
 											<p role="status" className="avail-notify-done">تم تسجيلك ✓ سنرسل لك إشعار على البريد عند توفر المنتج.</p>
@@ -445,9 +457,20 @@ export function AvailabilityDialog({ open, onClose }: AvailabilityDialogProps) {
 							</div>
 
 							{phase === 'error' && (
-								<p className="avail-error" role="alert">
-									{t('availErrorText', 'تعذّر إكمال التحقق الآن. تأكدي من اتصالك بالإنترنت ثم حاولي مرة أخرى.')}
-								</p>
+								<>
+									<p className="avail-error" role="alert">
+										{t('availErrorText', 'تعذّر إكمال التحقق الآن. تأكدي من اتصالك بالإنترنت ثم حاولي مرة أخرى.')}
+									</p>
+									<a
+										className="button dark avail-wa-fallback"
+										href={whatsappHref}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										<MessageCircle size={16} />
+										{t('availSendImage', 'أرسلي الصورة عبر واتساب')}
+									</a>
+								</>
 							)}
 
 							<button
