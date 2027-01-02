@@ -49,7 +49,8 @@ export function useCookieBanner() {
 	const [choices, setChoices] = useState<CookieChoices>(NO_OPTIONAL_COOKIES);
 
 	useEffect(() => {
-		setIsOpen(!hasConsentDecision());
+		// The banner only opens from the footer "Cookie settings" link, never on first visit.
+		void hasConsentDecision;
 
 		return onCookiePreferencesRequested(() => {
 			setChoices(grantedChoices());
