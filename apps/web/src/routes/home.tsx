@@ -30,8 +30,14 @@ export async function loader() {
 	const bannerSlides = (banner?.slides ?? [])
 		.filter(slide => slide.active !== false && slide.image)
 		.map(slide => ({ image: slide.image, to: '/shop' }));
+	const seenTiles = new Set<string>();
 	const categoryTiles = (admin.categories ?? [])
 		.filter(category => category.active !== false && category.image && !category.parentId)
+		.filter(category => {
+			if (seenTiles.has(category.name)) return false;
+			seenTiles.add(category.name);
+			return true;
+		})
 		.map(category => ({ title: category.name, titleKey: categoryNameKeys[category.name], image: category.image as string }));
 
 	try {

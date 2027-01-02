@@ -38,7 +38,7 @@ export function productInCategory(product: ProductListItem, category: string, ca
 	const keywords = CATEGORY_KEYWORDS[category];
 
 	if (!keywords) {
-		return true;
+		return false;
 	}
 
 	const haystack = `${product.title} ${stripHtml(product.description)}`;

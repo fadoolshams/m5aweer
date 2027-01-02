@@ -34,6 +34,9 @@ export async function loader({ url }: Route.LoaderArgs) {
 	};
 
 	const admin = readAdminData();
+	const shopCategories = (admin.categories ?? [])
+		.filter(entry => entry.active !== false)
+		.map(entry => ({ id: entry.id, name: entry.name, parentId: entry.parentId ?? null, productIds: entry.productIds ?? [] }));
 	const categoryMap: Record<string, string[]> = {};
 	for (const category of admin.categories ?? []) {
 		if (category.active === false) continue;
@@ -66,13 +69,13 @@ export async function loader({ url }: Route.LoaderArgs) {
 			if (live.length) verifiedMap[name] = live;
 		}
 
-		return { products: metaProducts, error: false, query, categoryMap: verifiedMap };
+		return { products: metaProducts, error: false, query, categoryMap: verifiedMap, categories: shopCategories };
 	} catch (error) {
 		if (error instanceof EcommerceApiError && error.status === 404) {
 			throw new Response('غير موجود', { status: 404 });
 		}
 
-		return { products: [], error: true, query, categoryMap };
+		return { products: [], error: true, query, categoryMap, categories: shopCategories };
 	}
 }
 
@@ -85,6 +88,7 @@ export default function Shop({ loaderData }: Route.ComponentProps) {
 				error={loaderData.error}
 				initial={loaderData.query}
 				categoryMap={loaderData.categoryMap}
+				categories={loaderData.categories}
 			/>
 		</main>
 	);

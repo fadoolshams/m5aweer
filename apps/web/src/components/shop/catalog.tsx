@@ -26,16 +26,27 @@ const SORT_LABEL_KEYS: Record<CatalogSort, string> = {
 	featured: 'sortFeatured',
 };
 
+export type ShopCategory = {
+	id?: string;
+	name: string;
+	parentId?: string | null;
+	productIds?: string[];
+};
+
+type CategoryNode = { name: string; children: string[] };
+
 type CatalogProps = {
 	products: ProductListItem[];
 	error: boolean;
 	initial: CatalogFilters;
 	categoryMap?: Record<string, string[]>;
+	categories?: ShopCategory[];
 };
 
 type FiltersPanelProps = {
 	allProducts: ProductListItem[];
 	categoryMap?: Record<string, string[]>;
+	categoryTree: CategoryNode[];
 	category: string;
 	sort: CatalogSort;
 	minInput: string;
@@ -55,6 +66,7 @@ type FiltersPanelProps = {
 function FiltersPanel({
 	allProducts,
 	categoryMap,
+	categoryTree,
 	category,
 	sort,
 	minInput,
@@ -84,17 +96,36 @@ function FiltersPanel({
 					<span>{t('allCategories', 'جميع الفئات')}</span>
 					<span className="count">({allProducts.length})</span>
 				</button>
-				{CATEGORY_NAMES.map(name => (
-					<button
-						key={name}
-						type="button"
-						className={`filter-cat${category === name ? ' active' : ''}`}
-						onClick={() => onCategory(name)}
-					>
-						<span>{t(categoryNameKeys[name] ?? name, name)}</span>
-						<span className="count">({categoryCount(allProducts, name, categoryMap)})</span>
-					</button>
-				))}
+				{categoryTree.map(node => {
+					const expanded = category === node.name || node.children.includes(category);
+					return (
+						<div key={node.name} className="filter-cat-group">
+							<button
+								type="button"
+								className={`filter-cat${category === node.name ? ' active' : ''}`}
+								onClick={() => onCategory(node.name)}
+							>
+								<span>{t(categoryNameKeys[node.name] ?? node.name, node.name)}</span>
+								<span className="count">({categoryCount(allProducts, node.name, categoryMap)})</span>
+							</button>
+							{expanded && node.children.length > 0 && (
+								<div className="filter-subcats">
+									{node.children.map(child => (
+										<button
+											key={child}
+											type="button"
+											className={`filter-cat filter-subcat${category === child ? ' active' : ''}`}
+											onClick={() => onCategory(child)}
+										>
+											<span>{child}</span>
+											<span className="count">({categoryCount(allProducts, child, categoryMap)})</span>
+										</button>
+									))}
+								</div>
+							)}
+						</div>
+					);
+				})}
 			</div>
 
 			<div>
@@ -160,7 +191,7 @@ function FiltersPanel({
 	);
 }
 
-export function Catalog({ products, error, initial, categoryMap }: CatalogProps) {
+export function Catalog({ products, error, initial, categoryMap, categories }: CatalogProps) {
 	const [query, setQuery] = useState(initial.query ?? '');
 	const [category, setCategory] = useState(initial.category ?? 'all');
 	const [sort, setSort] = useState<CatalogSort>(initial.sort ?? 'newest');
@@ -250,9 +281,38 @@ export function Catalog({ products, error, initial, categoryMap }: CatalogProps)
 
 	const hasActiveFilters = Boolean(query || category !== 'all' || appliedMin != null || appliedMax != null);
 
+	const categoryTree = useMemo<CategoryNode[]>(() => {
+		const source: ShopCategory[] = categories && categories.length
+			? categories
+			: CATEGORY_NAMES.map(name => ({ name, parentId: null }));
+		const byId = new Map<string, ShopCategory>();
+		for (const entry of source) if (entry.id) byId.set(entry.id, entry);
+		const tops: CategoryNode[] = [];
+		const seen = new Map<string, CategoryNode>();
+		for (const entry of source) {
+			if (entry.parentId && byId.has(entry.parentId)) continue;
+			let node = seen.get(entry.name);
+			if (!node) {
+				node = { name: entry.name, children: [] };
+				seen.set(entry.name, node);
+				tops.push(node);
+			}
+		}
+		for (const entry of source) {
+			if (!entry.parentId) continue;
+			const parent = byId.get(entry.parentId);
+			if (!parent) continue;
+			const node = seen.get(parent.name);
+			if (!node) continue;
+			if (!node.children.includes(entry.name)) node.children.push(entry.name);
+		}
+		return tops;
+	}, [categories]);
+
 	const panelProps: FiltersPanelProps = {
 		allProducts: products,
 		categoryMap,
+		categoryTree,
 		category,
 		sort,
 		minInput,
@@ -301,6 +361,32 @@ export function Catalog({ products, error, initial, categoryMap }: CatalogProps)
 				</aside>
 
 				<div className="shop-main">
+					{(() => {
+						const activeNode = categoryTree.find(node => node.name === category || node.children.includes(category));
+						if (!activeNode || activeNode.children.length === 0) return null;
+						return (
+							<div className="shop-subcats" role="group" aria-label={activeNode.name}>
+								<button
+									type="button"
+									className={`shop-subcat${category === activeNode.name ? ' active' : ''}`}
+									onClick={() => chooseCategory(activeNode.name)}
+								>
+									الكل ({categoryCount(products, activeNode.name, categoryMap)})
+								</button>
+								{activeNode.children.map(child => (
+									<button
+										key={child}
+										type="button"
+										className={`shop-subcat${category === child ? ' active' : ''}`}
+										onClick={() => chooseCategory(child)}
+									>
+										{child} ({categoryCount(products, child, categoryMap)})
+									</button>
+								))}
+							</div>
+						);
+					})()}
+
 					<div className="shop-toolbar">
 						{query ? (
 							<span className="shop-query-chip">
